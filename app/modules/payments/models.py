@@ -1,0 +1,2 @@
+"""Payment models placeholder."""
+

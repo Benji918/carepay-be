@@ -1,0 +1,2 @@
+"""Hospital router placeholder."""
+

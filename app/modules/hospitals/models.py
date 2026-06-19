@@ -1,0 +1,2 @@
+"""Hospital models placeholder."""
+

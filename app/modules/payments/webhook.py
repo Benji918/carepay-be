@@ -1,0 +1,2 @@
+"""Payment webhook placeholder."""
+

@@ -1,0 +1,2 @@
+"""Hospital service placeholder."""
+

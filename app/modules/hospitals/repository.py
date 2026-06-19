@@ -1,0 +1,2 @@
+"""Hospital repository placeholder."""
+
