@@ -31,7 +31,7 @@ class VaultService:
         Falls back to reading the agent token sink file if a token is needed.
         """
         client = hvac.Client(
-            url=settings.VAULT_AGENT_URL,  # e.g. http://127.0.0.1:8007
+            url=settings.VAULT_AGENT_URL,
         )
 
         if not client.is_authenticated():
@@ -148,4 +148,21 @@ class VaultService:
 
         except VaultError as e:
             logger.error("Vault get_secret error: %s", e)
+            raise
+    
+    def save_secret(
+        self,
+        user_id: str,
+        secret: str
+    ):
+
+        try:
+
+            self.client.secrets.kv.v2.create_or_update_secret_version(
+                mount_point="secret",
+                path=f"nomba/{user_id}",
+                secret={"api_key": secret}
+            )
+        except VaultError as e:
+            logger.error("Vault save_secret error: %s", e)
             raise
