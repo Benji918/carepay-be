@@ -1,4 +1,18 @@
 from tortoise import fields, models
+from enum import StrEnum
+
+
+class WardType(StrEnum):
+    EMERGENCY = 'Emergency'
+    ICU = "ICU"
+    OUT_PATIENT = "Out-Patient"
+    IN_PATIENT = "In-Patient"
+    CHRONIC = "Chronic"
+
+
+class PatientType(StrEnum):
+    ADMISSION = "admission"
+    WALK_IN = "walk_in"
 
 
 class Patient(models.Model):
@@ -11,6 +25,8 @@ class Patient(models.Model):
     phone = fields.CharField(max_length=20)
     date_of_birth = fields.DateField(null=True)
     address = fields.TextField(null=True)
+    ward = fields.CharEnumField(WardType)
+    patient_type = fields.CharEnumField(PatientType, default=PatientType.ADMISSION)
 
     nomba_account_ref = fields.CharField(max_length=255, null=True, unique=True)
     nomba_bank_account_number = fields.CharField(max_length=20, null=True)
@@ -26,4 +42,4 @@ class Patient(models.Model):
         table = "patients"
 
 
-__all__ = ['Patient']
+__all__ = ['Patient', 'WardType', 'PatientType']

@@ -17,7 +17,7 @@ payment_service = PaymentService()
 
 class PatientService:
 
-    async def create(self, hospital: Hospital, data: PatientCreate) -> Patient:
+    async def create(self, hospital: Hospital, data: PatientCreate) -> dict:
         password_hash = auth_service.hash_password(data.password)
         user = await User.create(
             email=data.email,
@@ -32,14 +32,40 @@ class PatientService:
             phone=data.phone,
             date_of_birth=data.date_of_birth,
             address=data.address,
+            ward=data.ward,
+            patient_type=data.patient_type,
         )
         try:
-            await payment_service.create_virtual_account(hospital, patient)
+            await payment_service.create_virtual_account(hospital, patient, amount=data.amount)
         except Exception as e:
             logger.error("Virtual account creation failed for patient %s: %s", patient.id, e)
             patient.nomba_account_status = "failed"
             await patient.save(update_fields=["nomba_account_status"])
-        return patient
+
+        count = await Invoice.filter(hospital=hospital).count()
+        invoice_number = f"INV-{hospital.id.hex[:8].upper()}-{count + 1:05d}"
+        invoice = await Invoice.create(
+            hospital=hospital,
+            patient=patient,
+            invoice_number=invoice_number,
+            description=f"{patient.patient_type.value} - {patient.first_name} {patient.last_name} - {patient.ward.value}",
+            amount=data.amount,
+        )
+
+        return {
+            "patient": patient,
+            "invoice": {
+                "id": invoice.id,
+                "invoice_number": invoice.invoice_number,
+                "amount": str(invoice.amount),
+                "status": invoice.status.value if hasattr(invoice.status, "value") else invoice.status,
+                "description": invoice.description,
+                "due_date": invoice.due_date,
+                "virtual_account_number": patient.nomba_bank_account_number,
+                "virtual_account_name": patient.nomba_bank_account_name,
+                "bank_name": patient.nomba_bank_name,
+            },
+        }
 
     async def list_patients(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
         offset = (page - 1) * limit
@@ -61,6 +87,12 @@ class PatientService:
             await patient.save(update_fields=list(update_data.keys()) + ["updated_at"])
         return patient
 
+    async def delete_patient(self, hospital: Hospital, patient_id: UUID):
+        patient = await Patient.get_or_none(id=patient_id, hospital=hospital)
+        if not patient:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found")
+        await patient.delete()
+
     async def suspend_patient(self, hospital: Hospital, patient: Patient):
         try:
             await payment_service.suspend_virtual_account(hospital, patient)
@@ -80,8 +112,6 @@ class PatientService:
         items = await Invoice.filter(patient=patient).order_by("-created_at").offset(offset).limit(limit)
         total = await Invoice.filter(patient=patient).count()
         return {"items": items, "total": total, "page": page, "limit": limit}
-
-
 
 
 __all__ = ['PatientService']

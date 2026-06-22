@@ -1,12 +1,10 @@
 import logging
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
-from passlib.hash import bcrypt
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from tortoise.exceptions import IntegrityError
 from app.core.config import Settings
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserRegister, UserLogin
@@ -18,6 +16,7 @@ pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 security = HTTPBearer()
 
 settings = Settings()
+
 
 class AuthService:
 
@@ -72,4 +71,34 @@ class AuthService:
         return user
 
 
-__all__ = ['AuthService']
+class RBAC:
+
+    @staticmethod
+    async def require_hospital_admin(current_user: User = Depends(AuthService.get_current_user)):
+        from app.modules.hospitals.models import Hospital
+        hospital = await Hospital.get_or_none(user=current_user)
+        if hospital:
+            return hospital
+        from app.modules.team_members.models import TeamMember
+        member = await TeamMember.get_or_none(user=current_user, status="accepted").select_related("hospital")
+        if member and member.role == "admin":
+            return member.hospital
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+
+    @staticmethod
+    async def require_hospital_access(current_user: User = Depends(AuthService.get_current_user)):
+        from app.modules.hospitals.models import Hospital
+        hospital = await Hospital.get_or_none(user=current_user)
+        if hospital:
+            return hospital
+        from app.modules.team_members.models import TeamMember
+        member = await TeamMember.get_or_none(user=current_user, status="accepted").select_related("hospital")
+        if member:
+            return member.hospital
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Hospital access required")
+
+
+auth_service = AuthService()
+rbac = RBAC()
+
+__all__ = ['AuthService', 'RBAC', 'auth_service', 'rbac']

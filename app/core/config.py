@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings
 from typing import List
 
+
 class Settings(BaseSettings):
 
     DATABASE_URL: str = ""
@@ -26,11 +27,20 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    
+
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:8000",
     ]
+
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+
+    FRONTEND_URL: str = "http://localhost:3000"
+
+    INVITE_EXPIRE_HOURS: int = 48
 
 
     class Config:

@@ -1,7 +1,9 @@
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
+from app.modules.patients.models import WardType, PatientType
 
 
 class PatientCreate(BaseModel):
@@ -12,6 +14,9 @@ class PatientCreate(BaseModel):
     phone: str
     date_of_birth: Optional[date] = None
     address: Optional[str] = None
+    ward: WardType
+    patient_type: PatientType
+    amount: Decimal
 
 
 class PatientUpdate(BaseModel):
@@ -20,14 +25,8 @@ class PatientUpdate(BaseModel):
     phone: Optional[str] = None
     date_of_birth: Optional[date] = None
     address: Optional[str] = None
-
-
-class VirtualAccountInfo(BaseModel):
-    account_ref: Optional[str]
-    bank_account_number: Optional[str]
-    bank_account_name: Optional[str]
-    bank_name: Optional[str]
-    status: str
+    ward: Optional[WardType] = None
+    patient_type: Optional[PatientType] = None
 
 
 class PatientResponse(BaseModel):
@@ -37,6 +36,8 @@ class PatientResponse(BaseModel):
     phone: str
     date_of_birth: Optional[date]
     address: Optional[str]
+    ward: str
+    patient_type: str
     nomba_account_ref: Optional[str]
     nomba_bank_account_number: Optional[str]
     nomba_bank_account_name: Optional[str]
@@ -47,6 +48,23 @@ class PatientResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class CreatedInvoice(BaseModel):
+    id: UUID
+    invoice_number: str
+    amount: str
+    status: str
+    description: str
+    due_date: Optional[date]
+    virtual_account_number: Optional[str]
+    virtual_account_name: Optional[str]
+    bank_name: Optional[str]
+
+
+class PatientCreateResponse(BaseModel):
+    patient: PatientResponse
+    invoice: CreatedInvoice
 
 
 class PatientListResponse(BaseModel):
@@ -93,4 +111,9 @@ class TransactionHistoryResponse(BaseModel):
     page: int
     limit: int
 
-__all__ = ['PatientCreate', 'PatientUpdate', 'VirtualAccountInfo', 'PatientResponse', 'PatientListResponse', 'InvoiceItem', 'InvoiceListResponse', 'TransactionHistoryItem', 'TransactionHistoryResponse']
+
+__all__ = [
+    'PatientCreate', 'PatientUpdate', 'PatientResponse', 'PatientCreateResponse',
+    'PatientListResponse', 'CreatedInvoice', 
+    'InvoiceItem', 'InvoiceListResponse', 'TransactionHistoryItem', 'TransactionHistoryResponse',
+]

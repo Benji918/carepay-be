@@ -1,0 +1,95 @@
+import logging
+import secrets
+import json
+from uuid import UUID
+from datetime import datetime, timezone
+from fastapi import HTTPException, status
+from app.core.config import Settings
+from app.core.redis import get_redis
+from app.core.email import send_email, build_invite_email
+from app.modules.auth.models import User
+from app.modules.hospitals.models import Hospital
+from app.modules.team_members.models import TeamMember
+
+logger = logging.getLogger(__name__)
+settings = Settings()
+
+
+INVITE_TOKEN_PREFIX = "team_invite:"
+
+
+class TeamMemberService:
+
+    async def invite(self, hospital: Hospital, inviter_name: str, email: str, role: str) -> TeamMember:
+        existing = await TeamMember.filter(hospital=hospital, email=email).first()
+        if existing and existing.status == "accepted":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")
+        if existing and existing.status == "pending":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An invitation has already been sent to this email")
+
+        member = await TeamMember.create(
+            hospital=hospital,
+            email=email,
+            role=role,
+            status="pending",
+        )
+
+        token = secrets.token_urlsafe(32)
+        redis = await get_redis()
+        await redis.setex(
+            f"{INVITE_TOKEN_PREFIX}{token}",
+            settings.INVITE_EXPIRE_HOURS * 3600,
+            json.dumps({"team_member_id": str(member.id), "email": email, "hospital_id": str(hospital.id)}),
+        )
+
+        invite_url = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
+        html = build_invite_email(inviter_name, hospital.name, invite_url)
+        send_email(email, f"You're invited to join {hospital.name}", html)
+
+        return member
+
+    async def accept_invite(self, token: str, current_user: User) -> TeamMember:
+        redis = await get_redis()
+        data_raw = await redis.get(f"{INVITE_TOKEN_PREFIX}{token}")
+        if not data_raw:
+            existing_member = await TeamMember.filter(user=current_user).first()
+            if existing_member and existing_member.status == "accepted":
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail="Invitation link has expired or is invalid")
+
+        data = json.loads(data_raw)
+        if data["email"] != current_user.email:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This invitation was sent to a different email address")
+
+        member = await TeamMember.get_or_none(id=UUID(data["team_member_id"]))
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
+        if member.status == "accepted":
+            await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
+
+        member.user = current_user
+        member.status = "accepted"
+        member.accepted_at = datetime.now(timezone.utc)
+        await member.save(update_fields=["user", "status", "accepted_at", "updated_at"])
+
+        await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
+        return member
+
+    async def list_members(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
+        offset = (page - 1) * limit
+        items = await TeamMember.filter(hospital=hospital).order_by("-created_at").offset(offset).limit(limit)
+        total = await TeamMember.filter(hospital=hospital).count()
+        return {"items": items, "total": total, "page": page, "limit": limit}
+
+    async def remove_member(self, hospital: Hospital, member_id: UUID):
+        member = await TeamMember.get_or_none(id=member_id, hospital=hospital)
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
+        await member.delete()
+
+    async def get_member_by_user(self, user: User) -> TeamMember | None:
+        return await TeamMember.get_or_none(user=user, status="accepted").select_related("hospital")
+
+
+team_member_service = TeamMemberService()

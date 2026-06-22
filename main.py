@@ -7,6 +7,7 @@ from app.modules.hospitals.router import router as hospitals_router
 from app.modules.patients.router import router as patients_router
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.webhook import router as webhook_router
+from app.modules.team_members.router import router as team_router
 from slowapi.errors import RateLimitExceeded
 from starlette.middleware.sessions import SessionMiddleware
 from slowapi.middleware import SlowAPIMiddleware
@@ -18,11 +19,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.responses import error, APIError
 from pydantic import ValidationError
 from fastapi.exceptions import RequestValidationError
-from fastapi.exceptions import RequestValidationError
 import logging
 
 settings = Settings()
 logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -43,10 +44,11 @@ app.include_router(hospitals_router)
 app.include_router(patients_router)
 app.include_router(payments_router)
 app.include_router(webhook_router)
+app.include_router(team_router)
 
 app.add_middleware(
     GZipMiddleware,
-    minimum_size=1000,  # only compress responses larger than 1kb
+    minimum_size=1000,
 )
 app.add_middleware(SessionMiddleware, secret_key=settings.JWT_SECRET)
 app.add_middleware(
@@ -56,6 +58,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.exception_handler(RateLimitExceeded)
 async def handle_rate_limit_error(_: Request, exc: RateLimitExceeded):
@@ -69,7 +72,6 @@ async def handle_rate_limit_error(_: Request, exc: RateLimitExceeded):
 
 @app.exception_handler(APIError)
 async def handle_api_error(_: Request, exc: APIError):
-    """Render an :class:`APIError` as the standardized error envelope."""
     return error(
         exc.message,
         status_code=exc.status_code,
@@ -95,6 +97,7 @@ async def handle_pydantic_error(_: Request, exc: ValidationError):
         details=details,
     )
 
+
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(_: Request, exc: RequestValidationError):
     details = [
@@ -115,7 +118,6 @@ async def handle_validation_error(_: Request, exc: RequestValidationError):
 
 @app.exception_handler(Exception)
 async def handle_unexpected_error(_: Request, exc: Exception):
-    """Catch-all for any unhandled exception — never expose internals."""
     logger.exception("Unhandled exception: %s", exc)
     return error(
         "An unexpected error occurred",
@@ -123,9 +125,11 @@ async def handle_unexpected_error(_: Request, exc: Exception):
         code="internal_error",
     )
 
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
 
 @app.get("/")
 async def home():
