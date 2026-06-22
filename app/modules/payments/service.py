@@ -6,10 +6,11 @@ from app.modules.payments.nomba import NombaAuthService
 from app.modules.hospitals.models import Hospital
 from app.modules.patients.models import Patient
 from app.modules.payments.models import Invoice, Transaction, TransactionStatus
-from app.core.config import settings
+from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
 
+settings = Settings()
 nomba_auth = NombaAuthService()
 NOMBA_BASE_URL = settings.NOMBA_BASE_URL
 
@@ -98,14 +99,14 @@ class PaymentService:
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
-                f"{NOMBA_BASE_URL}/v1/accounts/parent/balance",
+                f"{NOMBA_BASE_URL}/v1/accounts/balance",
                 headers={
                     "Authorization": f"Bearer {access_token}",
                     "accountId": hospital.nomba_account_id,
                 },
             )
             response.raise_for_status()
-            return Decimal(str(response.json()["data"]["availableBalance"]))
+            return Decimal(str(response.json()["data"]["amount"]))
 
 
 __all__ = ['PaymentService']

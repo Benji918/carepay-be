@@ -8,7 +8,6 @@ class Hospital(models.Model):
     email = fields.CharField(max_length=255, unique=True)
     phone = fields.CharField(max_length=20)
     address = fields.TextField()
-    rc_number = fields.CharField(max_length=100, null=True)
     is_verified = fields.BooleanField(default=False)
 
     nomba_account_id = fields.CharField(max_length=255, null=True)

@@ -4,14 +4,14 @@ import logging
 from datetime import datetime, timezone
 from fastapi import APIRouter, Request, HTTPException, Header
 from tortoise.exceptions import DoesNotExist
-from app.core.config import settings
+from app.core.config import Settings
 from app.modules.payments.models import Transaction, Invoice, WebhookEvent, TransactionStatus, InvoiceStatus
 from app.modules.patients.models import Patient
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
+settings = Settings()
 
 def verify_webhook_signature(payload: bytes, signature: str) -> bool:
     expected = hmac.new(

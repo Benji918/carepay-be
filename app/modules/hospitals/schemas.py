@@ -15,7 +15,6 @@ class HospitalRegister(BaseModel):
     email: str
     phone: str
     address: str
-    rc_number: Optional[str] = None
     client_id: str
     client_secret: str
     nomba_account_id: str
@@ -26,7 +25,6 @@ class HospitalUpdate(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     address: Optional[str] = None
-    rc_number: Optional[str] = None
 
 
 class HospitalResponse(BaseModel):
@@ -35,7 +33,6 @@ class HospitalResponse(BaseModel):
     email: str
     phone: str
     address: str
-    rc_number: Optional[str]
     is_verified: bool
     nomba_account_id: Optional[str]
     nomba_onboarded: bool

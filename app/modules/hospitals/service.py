@@ -36,7 +36,6 @@ class HospitalService:
             email=data.email,
             phone=data.phone,
             address=data.address,
-            rc_number=data.rc_number,
             nomba_account_id=data.nomba_account_id,
             nomba_onboarded=False,
         )
