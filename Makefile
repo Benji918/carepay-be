@@ -48,7 +48,7 @@ history:
 	$(AERICH) history
 
 migrate-init:
-	$(AERICH) init -t database.TORTOISE_ORM
+	$(AERICH) init -t app.core.database.TORTOISE_ORM
 
 init-db:
 	$(AERICH) init-db

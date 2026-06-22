@@ -3,6 +3,22 @@ from app.core.config import Settings
 
 settings = Settings()
 
+TORTOISE_ORM = {
+    "connections": {"default": settings.DATABASE_URL},
+    "apps": {
+        "models": {
+            "models": [
+                "app.modules.auth.models",
+                "app.modules.hospitals.models",
+                "app.modules.patients.models",
+                "app.modules.payments.models",
+                "aerich.models",
+            ],
+            "default_connection": "default",
+        },
+    },
+}
+
 
 async def init_db():
     await Tortoise.init(
