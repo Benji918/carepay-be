@@ -25,7 +25,7 @@ jobs:
                       set -e
 
                       # Non-interactive SSH shells don't source profile — ensure tools are on PATH
-                      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$HOME/node_modules/.bin:$HOME/.npm/bin:$HOME/.npm-global/bin:/usr/lib/node_modules/pm2/bin:$PATH"
+                      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$HOME/node_modules/.bin:$HOME/.npm/bin:$HOME/.npm-global/bin:$PATH"
                       
                       # Source the Vault-rendered env file into the shell session
                       # Every command below this line now has access to all secrets
