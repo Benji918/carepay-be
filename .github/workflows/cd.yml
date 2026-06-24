@@ -26,7 +26,14 @@ jobs:
 
                       # Non-interactive SSH shells don't source profile — ensure uv is on PATH
                       export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
-
+                      
+                      # Source the Vault-rendered env file into the shell session
+                      # Every command below this line now has access to all secrets
+                      set -a
+                      source /etc/carepay/app.env
+                      set +a
+                      echo "✓ Env loaded from Vault"
+                      
                       echo "==> Navigating to project"
                       cd /root/carepay-be
 
