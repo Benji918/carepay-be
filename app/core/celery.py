@@ -15,6 +15,7 @@ celery_app.conf.update(
     timezone="Africa/Lagos",
     enable_utc=True,
     result_expires=86400,
+    # Prevent tasks from running for more than 5 minutes (60s default)
     task_time_limit=300,
     # Max tasks a single worker process can run before restarting (prevents memory leaks)
     worker_max_tasks_per_child=1000,
