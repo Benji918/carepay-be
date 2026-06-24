@@ -1,5 +1,7 @@
 from celery import Celery
+from celery.schedules import crontab
 from app.core.config import Settings
+
 
 settings = Settings()
 
@@ -27,12 +29,12 @@ celery_app.conf.update(
 
 celery_app.conf.beat_schedule = {
     "daily-reconciliation": {
-        "task": "app.modules.payments.tasks.reconciliation.run_daily",
-        "schedule": "0 1 * * *",
+        "task": "reconciliation.run_daily",
+        "schedule": crontab(minute=0, hour=1),
         "options": {"queue": "reconciliation"},
     },
     "requery-pending-transactions": {
-        "task": "app.modules.payments.tasks.reconciliation.requery_pending_transactions",
+        "task": "reconciliation.requery_pending_transactions",
         "schedule": 900,
         "options": {"queue": "reconciliation"},
     },
