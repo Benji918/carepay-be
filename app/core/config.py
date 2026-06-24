@@ -4,25 +4,23 @@ from typing import List
 
 class Settings(BaseSettings):
 
-    DATABASE_URL: str = ""
+    DATABASE_URL: str 
 
-    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_URL: str 
 
     VAULT_URL: str = ""
 
-    VAULT_TOKEN: str = ""
-
-    VAULT_AGENT_URL: str = "http://127.0.0.1:8007"
+    VAULT_AGENT_URL: str 
 
     NOMBA_BASE_URL: str = "https://api.nomba.com"
 
-    NOMBA_WEBHOOK_SECRET: str = ""
+    NOMBA_WEBHOOK_SECRET: str 
 
-    CELERY_BROKER_URL: str = "redis://localhost:6379/1"
+    CELERY_BROKER_URL: str 
 
-    CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
+    CELERY_RESULT_BACKEND: str 
 
-    JWT_SECRET: str = "change-me-in-production"
+    JWT_SECRET: str 
 
     JWT_ALGORITHM: str = "HS256"
 
