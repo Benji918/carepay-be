@@ -2,11 +2,17 @@ from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
 from typing import Optional
+from enum import StrEnum
+
+
+class TeamRole(StrEnum):
+    ADMIN = "admin"
+    CLERK = "clerk"
 
 
 class InviteCreate(BaseModel):
     email: str
-    role: str = "clerk"
+    role: TeamRole = TeamRole.CLERK
 
 
 class InviteAccept(BaseModel):
@@ -18,7 +24,7 @@ class TeamMemberResponse(BaseModel):
     hospital_id: UUID
     user_id: Optional[UUID]
     email: str
-    role: str
+    role: TeamRole
     status: str
     invited_at: datetime
     accepted_at: Optional[datetime]
@@ -35,4 +41,4 @@ class TeamMemberListResponse(BaseModel):
     limit: int
 
 
-__all__ = ['InviteCreate', 'InviteAccept', 'TeamMemberResponse', 'TeamMemberListResponse']
+__all__ = ['TeamRole', 'InviteCreate', 'InviteAccept', 'TeamMemberResponse', 'TeamMemberListResponse']

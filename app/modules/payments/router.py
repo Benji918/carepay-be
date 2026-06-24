@@ -22,23 +22,23 @@ payment_service = PaymentService()
 patient_service = PatientService()
 auth_service = AuthService()
 
-@router.post("/invoices", response_model=InvoiceResponse, status_code=201)
-async def create_invoice(
-    data: InvoiceCreate,
-    hospital: Hospital = Depends(rbac.require_hospital_access),
-):
-    patient = await patient_service.get_patient(hospital, data.patient_id)
-    count = await Invoice.filter(hospital=hospital).count()
-    invoice_number = f"INV-{hospital.id.hex[:8].upper()}-{count + 1:05d}"
-    invoice = await Invoice.create(
-        hospital=hospital,
-        patient=patient,
-        invoice_number=invoice_number,
-        description=data.description,
-        amount=data.amount,
-        due_date=data.due_date,
-    )
-    return invoice_to_dict(invoice)
+# @router.post("/invoices", response_model=InvoiceResponse, status_code=201)
+# async def create_invoice(
+#     data: InvoiceCreate,
+#     hospital: Hospital = Depends(rbac.require_hospital_access),
+# ):
+#     patient = await patient_service.get_patient(hospital, data.patient_id)
+#     count = await Invoice.filter(hospital=hospital).count()
+#     invoice_number = f"INV-{hospital.id.hex[:8].upper()}-{count + 1:05d}"
+#     invoice = await Invoice.create(
+#         hospital=hospital,
+#         patient=patient,
+#         invoice_number=invoice_number,
+#         description=data.description,
+#         amount=data.amount,
+#         due_date=data.due_date,
+#     )
+#     return invoice_to_dict(invoice)
 
 
 @router.get("/invoices", response_model=InvoiceListResponse)

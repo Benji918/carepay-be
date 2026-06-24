@@ -9,7 +9,7 @@ from app.core.redis import get_redis
 from app.core.email import send_email, build_invite_email
 from app.modules.auth.models import User
 from app.modules.hospitals.models import Hospital
-from app.modules.team_members.models import TeamMember
+from app.modules.team_members.models import TeamMember, TeamRole
 
 logger = logging.getLogger(__name__)
 settings = Settings()
@@ -20,7 +20,7 @@ INVITE_TOKEN_PREFIX = "team_invite:"
 
 class TeamMemberService:
 
-    async def invite(self, hospital: Hospital, inviter_name: str, email: str, role: str) -> TeamMember:
+    async def invite(self, hospital: Hospital, inviter_name: str, email: str, role: TeamRole) -> TeamMember:
         existing = await TeamMember.filter(hospital=hospital, email=email).first()
         if existing and existing.status == "accepted":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")

@@ -52,6 +52,23 @@ class UserRegister(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+    
+    @field_validator('email')
+    @classmethod
+    def email_must_be_valid(cls, value: str) -> str:
+        if not EmailStr.validate(value):
+            raise ValueError("Email must be valid")
+        domain, is_valid = verify_email_domain(value)
+        if not is_valid:
+            raise ValueError("Email domain is not valid")
+        return value
+
+    @field_validator('password')
+    @classmethod
+    def password_must_be_at_least_8_characters(cls, value: str) -> str:
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return value
 
 
 class TokenResponse(BaseModel):
