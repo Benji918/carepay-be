@@ -14,6 +14,12 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="Africa/Lagos",
     enable_utc=True,
+    result_expires=86400,
+    task_time_limit=300,
+    # Max tasks a single worker process can run before restarting (prevents memory leaks)
+    worker_max_tasks_per_child=1000,
+    # Task is acknowledged AFTER execution. If a worker crashes mid-task, it re-runs.
+    task_acks_late=True
 )
 
 celery_app.conf.beat_schedule = {
