@@ -1,5 +1,7 @@
 from celery import Celery
-from app.core.config import settings
+from app.core.config import Settings
+
+settings = Settings()
 
 
 celery_app = Celery(
