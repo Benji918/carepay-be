@@ -24,8 +24,18 @@ jobs:
                   script: |
                       set -e
 
-                      # Non-interactive SSH shells don't source profile — ensure uv is on PATH
-                      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
+                      # Non-interactive SSH shells don't source profile — ensure tools are on PATH
+                      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$HOME/node_modules/.bin:$HOME/.npm/bin:$HOME/.npm-global/bin:/usr/lib/node_modules/pm2/bin:$PATH"
+
+                      # Locate pm2 — try common install locations
+                      PM2=""
+                      for candidate in /usr/local/bin/pm2 /usr/bin/pm2 $HOME/node_modules/.bin/pm2 $HOME/.npm/bin/pm2 $HOME/.npm-global/bin/pm2 /usr/lib/node_modules/pm2/bin/pm2; do
+                        [ -x "$candidate" ] && { PM2="$candidate"; break; }
+                      done
+                      if [ -z "$PM2" ]; then
+                        echo "pm2 not found in any known location. Install it with: npm install -g pm2" && exit 1
+                      fi
+                      echo "✓ Using pm2 at: $PM2"
                       
                       # Source the Vault-rendered env file into the shell session
                       # Every command below this line now has access to all secrets
@@ -68,11 +78,11 @@ jobs:
 
                       echo "==> Reloading PM2 processes with updated env"
                       # --update-env forces PM2 to re-read env_file on restart
-                      pm2 reload ecosystem.config.js --update-env
+                      "$PM2" reload ecosystem.config.js --update-env
 
                       echo "==> Saving PM2 process list"
-                      pm2 save
+                      "$PM2" save
 
                       echo "==> Deployment complete"
-                      pm2 status
+                      "$PM2" status
 
