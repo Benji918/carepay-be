@@ -42,7 +42,7 @@ jobs:
                         git checkout main
                         git reset --hard origin/main
                       fi
-                      echo "✓ Git changes pulled successfully"
+                      echo "✓ Git changes pulled successfully!"
 
                       echo "==> Installing dependencies"
                       UV_PROJECT_ENVIRONMENT=venv uv sync
@@ -65,4 +65,4 @@ jobs:
 
                       echo "==> Deployment complete"
                       pm2 status
-                      
+
