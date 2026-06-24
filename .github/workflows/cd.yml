@@ -1,0 +1,67 @@
+name: Deploy CarePay API
+
+on:
+    push:
+        branches:
+            - main
+
+jobs:
+    deploy:
+        name: Deploy to Production
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Deploy to VPS
+              uses: appleboy/ssh-action@v1.0.3
+              with:
+                  host: ${{ secrets.SSH_HOST }}
+                  username: ${{ secrets.SSH_USERNAME }}
+                  key: ${{ secrets.SSH_PRIVATE_KEY }}
+                  port: ${{ secrets.SSH_PORT || 22 }}
+                  script: |
+                      set -e
+
+                      echo "==> Navigating to project"
+                      cd /root/carepay-be
+
+                      echo "==> Pulling latest code"
+                      if [ ! -d .git ]; then
+                        echo "Creating .git folder for the first time..."
+                        git init
+                        git remote add origin git@github.com:Benji918/carepay-be.git
+                        git fetch --depth=1 origin main
+                        git checkout -B main origin/main
+                        git reset --hard origin/main
+                      else
+                        echo "Git folder already exists. Pulling latest changes..."
+                        git remote set-url origin git@github.com:Benji918/carepay-be.git
+                        git fetch --depth=1 origin main
+                        git checkout main
+                        git reset --hard origin/main
+                      fi
+                      echo "✓ Git changes pulled successfully"
+
+                      echo "==> Installing dependencies"
+                      UV_PROJECT_ENVIRONMENT=venv uv sync
+
+                      echo "==> Running database migrations"
+                      venv/bin/aerich upgrade
+
+                      echo "==> Confirming Vault Agent is healthy"
+                      systemctl is-active --quiet vault-agent || (echo "Vault Agent is NOT running!" && exit 1)
+
+                      echo "==> Confirming env file exists and is non-empty"
+                      [ -s /etc/carepay/app.env ] || (echo "/etc/carepay/app.env is missing or empty!" && exit 1)
+
+                      echo "==> Reloading PM2 processes with updated env"
+                      # --update-env forces PM2 to re-read env_file on restart
+                      pm2 reload ecosystem.config.js --update-env
+
+                      echo "==> Saving PM2 process list"
+                      pm2 save
+
+                      echo "==> Deployment complete"
+                      pm2 status
