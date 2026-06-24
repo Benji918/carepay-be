@@ -24,6 +24,9 @@ jobs:
                   script: |
                       set -e
 
+                      # Non-interactive SSH shells don't source profile — ensure uv is on PATH
+                      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
+
                       echo "==> Navigating to project"
                       cd /root/carepay-be
 
