@@ -29,6 +29,7 @@ module.exports = {
             watch: false,
             cwd: basePath,
             env_file: "/etc/carepay/app.env",
+            log_date_format: "YYYY-MM-DD HH:mm:ss",
         },
 
         {
