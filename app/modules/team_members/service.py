@@ -3,6 +3,7 @@ import logging
 import secrets
 import json
 from uuid import UUID
+from app.modules.team_members.tasks import send_invite_email_task
 from datetime import datetime, timezone
 from tortoise.exceptions import IntegrityError
 from tortoise.transactions import in_transaction
@@ -55,8 +56,8 @@ class TeamMemberService:
         )
 
         invite_url = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
-        html = build_invite_email(inviter_name, hospital.name, invite_url)
-        send_email(email, f"You're invited to join {hospital.name}", html)
+        
+        send_invite_email_task.delay(inviter_name, hospital.name, email, invite_url)
 
         return member
 

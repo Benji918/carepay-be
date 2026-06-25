@@ -12,7 +12,7 @@ router = APIRouter(prefix="/team", tags=["team"])
 auth_service = AuthService()
 
 
-@router.post("/invite", response_model=TeamMemberResponse, status_code=201)
+@router.post("/invite", response_model=TeamMemberResponse, status_code=202)
 async def invite(
     email: str = Form(...),
     ward: WardType = Form(...),
