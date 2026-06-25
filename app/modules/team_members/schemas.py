@@ -39,5 +39,12 @@ class InviteAcceptResponse(BaseModel):
     temporary_password: str
 
 
+class SetPasswordResponse(BaseModel):
+    member: TeamMemberResponse
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
 __all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'InviteAcceptResponse',
-           'TeamMemberUpdate', 'InviteAcceptResponse']
+           'TeamMemberUpdate', 'SetPasswordResponse']

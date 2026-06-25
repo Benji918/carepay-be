@@ -110,13 +110,11 @@ class TeamMemberService:
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
         return {"member": member, "temporary_password": temp_password}
 
-    async def set_password(self, user: User, current_password: str, new_password: str, confirm_password: str) -> TeamMember:
+    async def set_password(self, user: User, new_password: str, confirm_password: str) -> dict:
         if new_password != confirm_password:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Passwords do not match")
         if len(new_password) < 8:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password must be at least 8 characters")
-        if not auth_service.verify_password(current_password, user.password_hash):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Current password is incorrect")
 
         user.password_hash = auth_service.hash_password(new_password)
         await user.save(update_fields=["password_hash", "updated_at"])
@@ -126,7 +124,11 @@ class TeamMemberService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member record not found")
         member.password_set = True
         await member.save(update_fields=["password_set", "updated_at"])
-        return member
+
+        access_token = auth_service.create_access_token(str(user.id), user.role)
+        refresh_token, _ = auth_service.create_refresh_token(str(user.id))
+
+        return {"member": member, "access_token": access_token, "refresh_token": refresh_token}
 
     async def update_member(self, hospital: Hospital, member_id: UUID, data: TeamMemberUpdate) -> TeamMember:
         member = await TeamMember.get_or_none(id=member_id, hospital=hospital)

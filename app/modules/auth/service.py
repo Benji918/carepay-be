@@ -1,3 +1,4 @@
+import secrets
 import logging
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
@@ -6,6 +7,7 @@ from jose import jwt, JWTError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.core.config import Settings
+from app.core.redis import get_redis
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserRegister, UserLogin
 
@@ -16,6 +18,9 @@ pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 security = HTTPBearer()
 
 settings = Settings()
+
+REFRESH_TOKEN_TTL = 60 * 60 * 24 * 7  # 7 days in seconds
+REFRESH_BLACKLIST_PREFIX = "refresh_blacklist:"
 
 
 class AuthService:
@@ -35,11 +40,42 @@ class AuthService:
         return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
     @staticmethod
+    def create_refresh_token(user_id: str) -> tuple[str, str]:
+        jti = secrets.token_urlsafe(16)
+        expire = datetime.now(timezone.utc) + timedelta(seconds=REFRESH_TOKEN_TTL)
+        payload = {"sub": user_id, "jti": jti, "exp": expire}
+        return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM), jti
+
+    @staticmethod
     def decode_token(token: str) -> dict:
         try:
             return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
         except JWTError:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+    @staticmethod
+    async def refresh_tokens(refresh_token: str) -> dict:
+        redis = await get_redis()
+        payload = AuthService.decode_token(refresh_token)
+        jti = payload.get("jti")
+        user_id = payload.get("sub")
+
+        if not jti or not user_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token payload")
+
+        blacklisted = await redis.get(f"{REFRESH_BLACKLIST_PREFIX}{jti}")
+        if blacklisted:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token has been revoked")
+
+        user = await User.get_or_none(id=UUID(user_id))
+        if not user or not user.is_active:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
+
+        await redis.setex(f"{REFRESH_BLACKLIST_PREFIX}{jti}", REFRESH_TOKEN_TTL, "1")
+
+        new_access = AuthService.create_access_token(str(user.id), user.role)
+        new_refresh, new_jti = AuthService.create_refresh_token(str(user.id))
+        return {"access_token": new_access, "refresh_token": new_refresh}
 
     async def register(self, data: UserRegister) -> User:
         existing = await User.filter(email=data.email).first()

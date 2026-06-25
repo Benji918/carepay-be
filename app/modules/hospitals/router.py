@@ -52,7 +52,7 @@ async def nomba_setup(data: NombaSetup):
 
 @router.get("/me", response_model=HospitalResponse)
 async def me(auth_service: AuthService = Depends(auth_service.get_current_user)):
-    hospital = await Hospital.get_or_none(user_id=auth_service.user.id)
+    hospital = await Hospital.get_or_none(user_id=auth_service.id)
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return hospital
