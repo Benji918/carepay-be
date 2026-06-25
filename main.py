@@ -20,6 +20,7 @@ from app.core.responses import error, APIError
 from pydantic import ValidationError
 from fastapi.exceptions import RequestValidationError
 import logging
+import time
 
 settings = Settings()
 logger = logging.getLogger(__name__)
@@ -45,6 +46,15 @@ app.include_router(patients_router)
 app.include_router(payments_router)
 app.include_router(webhook_router)
 app.include_router(team_router)
+
+@app.middleware("http")
+async def add_response_time_header(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed = time.perf_counter() - start
+    response.headers["X-Response-Time"] = f"{elapsed:.3f}s"
+    return response
+
 
 app.add_middleware(
     GZipMiddleware,

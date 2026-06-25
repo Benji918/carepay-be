@@ -3,6 +3,7 @@ import secrets
 import json
 from uuid import UUID
 from datetime import datetime, timezone
+from tortoise.exceptions import IntegrityError
 from fastapi import HTTPException, status
 from app.core.config import Settings
 from app.core.redis import get_redis
@@ -27,12 +28,18 @@ class TeamMemberService:
         if existing and existing.status == "pending":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An invitation has already been sent to this email")
 
-        member = await TeamMember.create(
-            hospital=hospital,
-            email=email,
-            role=role,
-            status="pending",
-        )
+        try:
+            member = await TeamMember.create(
+                hospital=hospital,
+                email=email,
+                role=role,
+                status="pending",
+            )
+        except IntegrityError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A {role} already exists for this hospital",
+            )
 
         token = secrets.token_urlsafe(32)
         redis = await get_redis()
@@ -71,7 +78,13 @@ class TeamMemberService:
         member.user = current_user
         member.status = "accepted"
         member.accepted_at = datetime.now(timezone.utc)
-        await member.save(update_fields=["user", "status", "accepted_at", "updated_at"])
+        try:
+            await member.save(update_fields=["user", "status", "accepted_at", "updated_at"])
+        except IntegrityError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This user already holds this role in this hospital",
+            )
 
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
         return member

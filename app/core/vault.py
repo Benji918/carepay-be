@@ -13,6 +13,9 @@ settings = Settings()
 
 class VaultService:
     def __init__(self):
+        if settings.APP_ENV == "dev":
+            self.client = None
+            return
         self.client = self._build_client()
 
     def _build_client(self) -> hvac.Client:

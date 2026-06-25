@@ -2,8 +2,10 @@ import logging
 from uuid import UUID
 from decimal import Decimal
 from fastapi import HTTPException, status
+from tortoise.exceptions import IntegrityError
 from app.core.vault import VaultService
 from app.modules.auth.models import User
+from app.modules.team_members.models import TeamRole, TeamMember
 from app.modules.hospitals.models import Hospital
 from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, NombaSetup
 from app.modules.payments.nomba import NombaAuthService
@@ -46,6 +48,23 @@ class HospitalService:
             state=data.state,
             nomba_onboarded=False,
         )
+
+        try:
+            await TeamMember.create(
+                user=user,
+                hospital=hospital,
+                email=data.email,
+                role=TeamRole.ADMIN,
+                status="accepted",
+            )
+        except IntegrityError:
+            await hospital.delete()
+            await user.delete()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This hospital already has an admin with this user",
+            )
+
         return hospital
 
     async def setup_nomba(self, hospital: Hospital, data: NombaSetup) -> Hospital:
@@ -56,7 +75,7 @@ class HospitalService:
             client_secret=data.client_secret,
             nomba_account_id=data.nomba_account_id,
         )
-        print("valid:",valid)
+
         if not valid:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

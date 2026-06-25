@@ -34,8 +34,6 @@ class UserRegister(BaseModel):
     @field_validator('email')
     @classmethod
     def email_must_be_valid(cls, value: str) -> str:
-        if not EmailStr.validate(value):
-            raise ValueError("Email must be valid")
         domain, is_valid = verify_email_domain(value)
         if not is_valid:
             raise ValueError("Email domain is not valid")
@@ -56,8 +54,6 @@ class UserLogin(BaseModel):
     @field_validator('email')
     @classmethod
     def email_must_be_valid(cls, value: str) -> str:
-        if not EmailStr.validate(value):
-            raise ValueError("Email must be valid")
         domain, is_valid = verify_email_domain(value)
         if not is_valid:
             raise ValueError("Email domain is not valid")

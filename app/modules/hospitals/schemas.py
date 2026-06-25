@@ -1,11 +1,12 @@
 import uuid
+import re
 from pydantic import BaseModel, field_validator, EmailStr
 from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 from app.modules.hospitals.models import HospitalType, HospitalState
-
+from app.core.validators import verify_email_domain
 
 class NombaSetup(BaseModel):
     hospital_id : uuid.UUID
@@ -43,6 +44,21 @@ class HospitalRegister(BaseModel):
     def password_min_length(cls, value: str) -> str:
         if len(value) < 8:
             raise ValueError("Password must be at least 8 characters")
+        return value
+    
+    @field_validator("hospital_name", "admin_name")
+    @classmethod
+    def name_must_be_letters_only(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z]+", value):
+            raise ValueError("Must contain only letters (no numbers, spaces, or special characters)")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def email_must_be_valid(cls, value: str) -> str:
+        domain, is_valid = verify_email_domain(value)
+        if not is_valid:
+            raise ValueError("Email domain is not valid")
         return value
 
 

@@ -24,11 +24,11 @@ async def register(
     address: Annotated[str | None, Form()] = None,
 ):
     data = HospitalRegister(
-        hospital_name=hospital_name,
-        email=email,
+        hospital_name=hospital_name.strip(),
+        email=email.lower().strip(),
         phone=phone,
         password=password,
-        admin_name=admin_name,
+        admin_name=admin_name.strip(),
         hospital_type=hospital_type,
         state=state,
         address=address,
@@ -39,6 +39,8 @@ async def register(
 @router.post("/me/nomba-setup", response_model=HospitalResponse)
 async def nomba_setup(data: NombaSetup):
     hospital = await Hospital.get_or_none(id=data.hospital_id)
+    if hospital and hospital.nomba_onboarded:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Hospital is already onboarded with nomba")
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Hospital profile not found for ID!")
     return await hospital_service.setup_nomba(hospital, data)

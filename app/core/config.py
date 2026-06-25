@@ -4,6 +4,8 @@ from typing import List
 
 class Settings(BaseSettings):
 
+    APP_ENV : str 
+    
     DATABASE_URL: str 
 
     REDIS_URL: str 

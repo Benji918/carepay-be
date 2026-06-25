@@ -88,9 +88,6 @@ class NombaAuthService:
 
     @staticmethod
     async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str) -> bool:
-        print("client_id",client_id)
-        print("client_secret",client_secret)
-        print("nomba_account_id",nomba_account_id)
         async with httpx.AsyncClient(timeout=15.0) as client:
             token_resp = await client.post(
                 NOMBA_TOKEN_URL,
