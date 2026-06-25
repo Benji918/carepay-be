@@ -33,6 +33,7 @@ class VaultService:
         except FileNotFoundError:
             return None
 
+
     def _refresh_client(self):
         self.client = self._build_client()
 
@@ -59,7 +60,11 @@ class VaultService:
         self.client.secrets.kv.v2.create_or_update_secret(
             mount_point="secret",
             path=f"nomba/{hospital_id}",
-            secret={"client_id": client_id, "client_secret": client_secret, "refresh_token": ""},
+            secret={
+                "client_id": self.encrypt(client_id),
+                "client_secret": self.encrypt(client_secret),
+                "refresh_token": "",
+            },
         )
 
     def get_nomba_credentials(self, hospital_id: str) -> dict:
@@ -67,19 +72,27 @@ class VaultService:
             result = self.client.secrets.kv.v2.read_secret_version(
                 mount_point="secret", path=f"nomba/{hospital_id}"
             )
-            return result["data"]["data"]
         except Forbidden:
             self._refresh_client()
             result = self.client.secrets.kv.v2.read_secret_version(
                 mount_point="secret", path=f"nomba/{hospital_id}"
             )
-            return result["data"]["data"]
+        secret = result["data"]["data"]
+        refresh_token = secret["refresh_token"]
+        return {
+            "client_id": self.decrypt(secret["client_id"]),
+            "client_secret": self.decrypt(secret["client_secret"]),
+            "refresh_token": self.decrypt(refresh_token) if refresh_token else "",
+        }
 
     def update_nomba_refresh_token(self, hospital_id: str, refresh_token: str):
         current = self.get_nomba_credentials(hospital_id)
-        current["refresh_token"] = refresh_token
         self.client.secrets.kv.v2.create_or_update_secret(
             mount_point="secret",
             path=f"nomba/{hospital_id}",
-            secret=current,
+            secret={
+                "client_id": self.encrypt(current["client_id"]),
+                "client_secret": self.encrypt(current["client_secret"]),
+                "refresh_token": self.encrypt(refresh_token),
+            },
         )

@@ -1,23 +1,49 @@
-from pydantic import BaseModel
+import uuid
+from pydantic import BaseModel, field_validator, EmailStr
 from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
+from app.modules.hospitals.models import HospitalType, HospitalState
 
 
-class NombaCredentials(BaseModel):
+class NombaSetup(BaseModel):
+    hospital_id : uuid.UUID
+    nomba_account_id: str
     client_id: str
     client_secret: str
 
 
 class HospitalRegister(BaseModel):
-    name: str
-    email: str
+    hospital_name: str
+    email: EmailStr
     phone: str
-    address: str
-    client_id: str
-    client_secret: str
-    nomba_account_id: str
+    address: Optional[str] = None
+    password: str
+    admin_name: str
+    hospital_type: HospitalType
+    state: HospitalState
+
+    @field_validator("phone")
+    @classmethod
+    def phone_must_be_nigerian(cls, value: str) -> str:
+        if not value.startswith("+"):
+            raise ValueError("Phone number must include a country code (e.g., +234...)")
+        if not value.startswith("+234"):
+            raise ValueError("Phone number must be Nigerian (+234)")
+        stripped = value.lstrip("+")
+        if not stripped.isdigit():
+            raise ValueError("Phone number must contain only digits after +")
+        if len(stripped) < 10 or len(stripped) > 15:
+            raise ValueError("Phone number must be 10-15 digits")
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def password_min_length(cls, value: str) -> str:
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return value
 
 
 class HospitalUpdate(BaseModel):
@@ -25,6 +51,7 @@ class HospitalUpdate(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     address: Optional[str] = None
+    
 
 
 class HospitalResponse(BaseModel):
@@ -32,7 +59,9 @@ class HospitalResponse(BaseModel):
     name: str
     email: str
     phone: str
-    address: str
+    address: Optional[str]
+    hospital_type: HospitalType
+    state: HospitalState
     is_verified: bool
     nomba_account_id: Optional[str]
     nomba_onboarded: bool
@@ -68,4 +97,4 @@ class TransactionListResponse(BaseModel):
     limit: int
 
 
-__all__ = ['NombaCredentials', 'HospitalRegister', 'HospitalUpdate', 'HospitalResponse', 'BalanceResponse', 'TransactionItem', 'TransactionListResponse']
+__all__ = ['NombaSetup', 'HospitalRegister', 'HospitalUpdate', 'HospitalResponse', 'BalanceResponse', 'TransactionItem', 'TransactionListResponse']

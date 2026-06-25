@@ -1,17 +1,47 @@
-from fastapi import APIRouter, Depends, Query
+from logging import error
+from fastapi import HTTPException, status
+from fastapi import APIRouter, Depends, Form, Query
+from typing import Annotated
 from app.modules.auth.models import User
 from app.modules.auth.service import auth_service, rbac
-from app.modules.hospitals.models import Hospital
+from app.modules.hospitals.models import Hospital, HospitalType, HospitalState
 from app.modules.hospitals.service import HospitalService
-from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, BalanceResponse, TransactionListResponse
+from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, NombaSetup, BalanceResponse, TransactionListResponse
 
 router = APIRouter(prefix="/hospitals", tags=["hospitals"])
 hospital_service = HospitalService()
 
 
 @router.post("/register", response_model=HospitalResponse, status_code=201)
-async def register(data: HospitalRegister, current_user: User = Depends(auth_service.get_current_user)):
-    return await hospital_service.register(current_user, data)
+async def register(
+    hospital_name: Annotated[str, Form()],
+    email: Annotated[str, Form()],
+    phone: Annotated[str, Form()],
+    password: Annotated[str, Form()],
+    admin_name: Annotated[str, Form()],
+    hospital_type: Annotated[HospitalType, Form()],
+    state: Annotated[HospitalState, Form()],
+    address: Annotated[str | None, Form()] = None,
+):
+    data = HospitalRegister(
+        hospital_name=hospital_name,
+        email=email,
+        phone=phone,
+        password=password,
+        admin_name=admin_name,
+        hospital_type=hospital_type,
+        state=state,
+        address=address,
+    )
+    return await hospital_service.register(data)
+
+
+@router.post("/me/nomba-setup", response_model=HospitalResponse)
+async def nomba_setup(data: NombaSetup):
+    hospital = await Hospital.get_or_none(id=data.hospital_id)
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Hospital profile not found for ID: {data.hospital_id}")
+    return await hospital_service.setup_nomba(hospital, data)
 
 
 @router.get("/me", response_model=HospitalResponse)

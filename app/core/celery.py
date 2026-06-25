@@ -40,7 +40,7 @@ celery_app.conf.beat_schedule = {
     },
     "token-refresh-heartbeat": {
         "task": "payments.token_refresh_heartbeat",
-        "schedule": 1200,
+        "schedule": 1500,
         "options": {"queue": "default"},
     },
 }

@@ -6,12 +6,6 @@ from app.modules.auth.schemas import UserRegister, UserLogin, TokenResponse, Use
 router = APIRouter(prefix="/auth", tags=["auth"])
 auth_service = AuthService()
 
-@router.post("/register", response_model=UserResponse, status_code=201)
-async def register(data: UserRegister):
-    user = await auth_service.register(data)
-    return user
-
-
 @router.post("/login", response_model=TokenResponse)
 async def login(data: UserLogin):
     user = await auth_service.login(data)
