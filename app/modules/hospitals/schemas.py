@@ -105,7 +105,11 @@ class TransactionItem(BaseModel):
     class Config:
         from_attributes = True
 
-
+class HospitalTransactionRequest(BaseModel):
+    id: UUID
+    
+    
+    
 class TransactionListResponse(BaseModel):
     items: list[TransactionItem]
     total: int
@@ -113,4 +117,6 @@ class TransactionListResponse(BaseModel):
     limit: int
 
 
-__all__ = ['NombaSetup', 'HospitalRegister', 'HospitalUpdate', 'HospitalResponse', 'BalanceResponse', 'TransactionItem', 'TransactionListResponse']
+__all__ = ['NombaSetup', 'HospitalRegister', 'HospitalUpdate', 'HospitalResponse', 
+           'BalanceResponse', 'TransactionItem', 'TransactionListResponse', 
+           'HospitalTransactionRequest']

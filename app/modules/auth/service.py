@@ -60,8 +60,9 @@ class AuthService:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
         return user
 
-    async def get_current_user(self, credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
-        payload = self.decode_token(credentials.credentials)
+    @staticmethod
+    async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
+        payload = AuthService.decode_token(credentials.credentials)
         user_id = payload.get("sub")
         if not user_id:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")

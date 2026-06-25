@@ -12,6 +12,7 @@ TORTOISE_ORM = {
                 "app.modules.hospitals.models",
                 "app.modules.patients.models",
                 "app.modules.payments.models",
+                "app.modules.team_members.models",
                 "aerich.models",
             ],
             "default_connection": "default",
@@ -29,6 +30,7 @@ async def init_db():
                 "app.modules.hospitals.models",
                 "app.modules.patients.models",
                 "app.modules.payments.models",
+                "app.modules.team_members.models",
             ]
         },
     )

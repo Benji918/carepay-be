@@ -1,29 +1,48 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Form, Query
 from uuid import UUID
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, rbac
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.service import team_member_service
-from app.modules.team_members.schemas import InviteCreate, InviteAccept, TeamMemberResponse, TeamMemberListResponse
+from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse
+from app.core.validators import verify_email_domain
 
 router = APIRouter(prefix="/team", tags=["team"])
 auth_service = AuthService()
 
+
 @router.post("/invite", response_model=TeamMemberResponse, status_code=201)
 async def invite(
-    data: InviteCreate,
+    email: str = Form(...),
     hospital: Hospital = Depends(rbac.require_hospital_admin),
     current_user: User = Depends(auth_service.get_current_user),
 ):
-    return await team_member_service.invite(hospital, current_user.email, data.email, data.role)
+    verify_email_domain(email)
+    return await team_member_service.invite(hospital, current_user.email, email)
 
 
-@router.post("/accept", response_model=TeamMemberResponse)
+@router.post("/accept")
 async def accept_invite(
-    data: InviteAccept,
+    token: str = Form(...),
+    name: str = Form(...),
+):
+    result = await team_member_service.accept_invite(token, name)
+    return {
+        "message": "Invitation accepted successfully",
+        "email": result["member"].email,
+        "temporary_password": result["temporary_password"],
+    }
+
+
+@router.post("/set-password", response_model=TeamMemberResponse)
+async def set_password(
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
     current_user: User = Depends(auth_service.get_current_user),
 ):
-    return await team_member_service.accept_invite(data.token, current_user)
+    member = await team_member_service.set_password(current_user, current_password, new_password, confirm_password)
+    return member
 
 
 @router.get("/members", response_model=TeamMemberListResponse)
@@ -33,6 +52,15 @@ async def list_members(
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
     return await team_member_service.list_members(hospital, page, limit)
+
+
+@router.patch("/members/{member_id}", response_model=TeamMemberResponse)
+async def update_member(
+    member_id: UUID,
+    data: TeamMemberUpdate,
+    hospital: Hospital = Depends(rbac.require_hospital_admin),
+):
+    return await team_member_service.update_member(hospital, member_id, data)
 
 
 @router.delete("/members/{member_id}", status_code=204)

@@ -14,7 +14,7 @@ NOMBA_TOKEN_URL = f"{NOMBA_BASE_URL}/v1/auth/token/issue"
 NOMBA_REFRESH_URL = f"{NOMBA_BASE_URL}/v1/auth/token/refresh"
 NOMBA_REVOKE_URL = f"{NOMBA_BASE_URL}/v1/auth/token/revoke"
 NOMBA_PARENT_ACCOUNT_URL = f"{NOMBA_BASE_URL}/v1/accounts/parent"
-ACCESS_TOKEN_TTL = 1500
+ACCESS_TOKEN_TTL = 3600
 
 
 class NombaAuthService:
@@ -40,7 +40,7 @@ class NombaAuthService:
 
     async def _issue_token(self, hospital: Hospital) -> str:
         creds = vault.get_nomba_credentials(str(hospital.id))
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 NOMBA_TOKEN_URL,
                 headers={"accountId": hospital.nomba_account_id, "Content-Type": "application/json"},
@@ -57,7 +57,7 @@ class NombaAuthService:
         return data["access_token"]
 
     async def _refresh_access_token(self, hospital: Hospital, refresh_token: str) -> str:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 NOMBA_REFRESH_URL,
                 headers={"accountId": hospital.nomba_account_id, "Content-Type": "application/json"},
@@ -77,7 +77,7 @@ class NombaAuthService:
 
     async def revoke_token(self, hospital: Hospital, access_token: str):
         creds = vault.get_nomba_credentials(str(hospital.id))
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             await client.post(
                 NOMBA_REVOKE_URL,
                 headers={"accountId": hospital.nomba_account_id, "Content-Type": "application/json"},
@@ -88,7 +88,7 @@ class NombaAuthService:
 
     @staticmethod
     async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str) -> bool:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=7.0) as client:
             token_resp = await client.post(
                 NOMBA_TOKEN_URL,
                 headers={"accountId": nomba_account_id, "Content-Type": "application/json"},

@@ -67,7 +67,7 @@ async def _refresh_all_hospital_tokens():
         cache_key = f"nomba:access_token:{hospital.id}"
         ttl = await redis.ttl(cache_key)
 
-        if ttl < 420:
+        if ttl <= 300:
             try:
                 await nomba_auth.get_access_token(hospital)
                 logger.info("Proactively refreshed token for hospital %s", hospital.id)

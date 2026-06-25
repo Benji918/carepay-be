@@ -70,6 +70,7 @@ class UserLogin(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    requires_password_set: bool = False
 
 
 class UserResponse(BaseModel):

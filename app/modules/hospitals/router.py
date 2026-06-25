@@ -1,3 +1,5 @@
+from app.modules.hospitals.schemas import HospitalTransactionRequest
+from app.modules.auth.service import AuthService
 from logging import error
 from fastapi import HTTPException, status
 from fastapi import APIRouter, Depends, Form, Query
@@ -10,6 +12,7 @@ from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, Hosp
 
 router = APIRouter(prefix="/hospitals", tags=["hospitals"])
 hospital_service = HospitalService()
+auth_service = AuthService()
 
 
 @router.post("/register", response_model=HospitalResponse, status_code=201)
@@ -36,6 +39,7 @@ async def register(
     return await hospital_service.register(data)
 
 
+
 @router.post("/me/nomba-setup", response_model=HospitalResponse)
 async def nomba_setup(data: NombaSetup):
     hospital = await Hospital.get_or_none(id=data.hospital_id)
@@ -47,7 +51,10 @@ async def nomba_setup(data: NombaSetup):
 
 
 @router.get("/me", response_model=HospitalResponse)
-async def me(hospital: Hospital = Depends(rbac.require_hospital_access)):
+async def me(auth_service: AuthService = Depends(auth_service.get_current_user)):
+    hospital = await Hospital.get_or_none(user_id=auth_service.user.id)
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return hospital
 
 
@@ -64,8 +71,12 @@ async def balance(hospital: Hospital = Depends(rbac.require_hospital_access)):
 
 @router.get("/me/transactions", response_model=TransactionListResponse)
 async def transactions(
+    data: HospitalTransactionRequest,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    hospital: Hospital = Depends(rbac.require_hospital_access),
+    auth_service: AuthService = Depends(auth_service.get_current_user),
 ):
+    hospital = await Hospital.get_or_none(user_id=auth_service.user.id)
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return await hospital_service.get_transactions(hospital, page, limit)

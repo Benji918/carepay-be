@@ -1,5 +1,6 @@
 from tortoise import fields, models
 from enum import StrEnum
+from app.modules.patients.models import WardType
 
 
 class TeamRole(StrEnum):
@@ -14,6 +15,8 @@ class TeamMember(models.Model):
     email = fields.CharField(max_length=255, unique=True)
     role = fields.CharEnumField(TeamRole)
     status = fields.CharField(max_length=20, default="pending")
+    ward = fields.CharEnumField(WardType, null=True)
+    password_set = fields.BooleanField(default=False)
     invited_at = fields.DatetimeField(auto_now_add=True)
     accepted_at = fields.DatetimeField(null=True)
     created_at = fields.DatetimeField(auto_now_add=True)

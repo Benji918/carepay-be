@@ -9,19 +9,21 @@ from app.core.config import Settings
 from app.core.redis import get_redis
 from app.core.email import send_email, build_invite_email
 from app.modules.auth.models import User
+from app.modules.auth.service import AuthService
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.models import TeamMember, TeamRole
+from app.modules.team_members.schemas import TeamMemberUpdate
 
 logger = logging.getLogger(__name__)
 settings = Settings()
-
+auth_service = AuthService()
 
 INVITE_TOKEN_PREFIX = "team_invite:"
 
 
 class TeamMemberService:
 
-    async def invite(self, hospital: Hospital, inviter_name: str, email: str, role: TeamRole) -> TeamMember:
+    async def invite(self, hospital: Hospital, inviter_name: str, email: str) -> TeamMember:
         existing = await TeamMember.filter(hospital=hospital, email=email).first()
         if existing and existing.status == "accepted":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")
@@ -32,13 +34,13 @@ class TeamMemberService:
             member = await TeamMember.create(
                 hospital=hospital,
                 email=email,
-                role=role,
+                role=TeamRole.CLERK,
                 status="pending",
             )
         except IntegrityError:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"A {role} already exists for this hospital",
+                detail=f"A clerk already exists for this hospital",
             )
 
         token = secrets.token_urlsafe(32)
@@ -55,18 +57,14 @@ class TeamMemberService:
 
         return member
 
-    async def accept_invite(self, token: str, current_user: User) -> TeamMember:
+    async def accept_invite(self, token: str, name: str) -> dict:
         redis = await get_redis()
         data_raw = await redis.get(f"{INVITE_TOKEN_PREFIX}{token}")
         if not data_raw:
-            existing_member = await TeamMember.filter(user=current_user).first()
-            if existing_member and existing_member.status == "accepted":
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="Invitation link has expired or is invalid")
 
         data = json.loads(data_raw)
-        if data["email"] != current_user.email:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This invitation was sent to a different email address")
+        email = data["email"]
 
         member = await TeamMember.get_or_none(id=UUID(data["team_member_id"]))
         if not member:
@@ -75,18 +73,59 @@ class TeamMemberService:
             await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
 
-        member.user = current_user
+        existing_user = await User.filter(email=email).first()
+        if existing_user:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
+
+        temp_password = secrets.token_urlsafe(12)
+        user = await User.create(
+            email=email,
+            name=name,
+            password_hash=auth_service.hash_password(temp_password),
+            role="clerk",
+        )
+
+        member.user = user
         member.status = "accepted"
+        member.password_set = False
         member.accepted_at = datetime.now(timezone.utc)
         try:
-            await member.save(update_fields=["user", "status", "accepted_at", "updated_at"])
+            await member.save(update_fields=["user", "status", "password_set", "accepted_at", "updated_at"])
         except IntegrityError:
+            await user.delete()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This user already holds this role in this hospital",
             )
 
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
+        return {"member": member, "temporary_password": temp_password}
+
+    async def set_password(self, user: User, current_password: str, new_password: str, confirm_password: str) -> TeamMember:
+        if new_password != confirm_password:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Passwords do not match")
+        if len(new_password) < 8:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password must be at least 8 characters")
+        if not auth_service.verify_password(current_password, user.password_hash):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Current password is incorrect")
+
+        user.password_hash = auth_service.hash_password(new_password)
+        await user.save(update_fields=["password_hash", "updated_at"])
+
+        member = await TeamMember.get_or_none(user=user, status="accepted")
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member record not found")
+        member.password_set = True
+        await member.save(update_fields=["password_set", "updated_at"])
+        return member
+
+    async def update_member(self, hospital: Hospital, member_id: UUID, data: TeamMemberUpdate) -> TeamMember:
+        member = await TeamMember.get_or_none(id=member_id, hospital=hospital)
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
+        if data.ward is not None:
+            member.ward = data.ward
+        await member.save(update_fields=["ward", "updated_at"])
         return member
 
     async def list_members(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
