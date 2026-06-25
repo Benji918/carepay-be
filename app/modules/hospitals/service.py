@@ -49,6 +49,20 @@ class HospitalService:
         return hospital
 
     async def setup_nomba(self, hospital: Hospital, data: NombaSetup) -> Hospital:
+        from app.modules.payments.nomba import NombaAuthService
+
+        valid = await nomba_auth.verify_credentials(
+            client_id=data.client_id,
+            client_secret=data.client_secret,
+            nomba_account_id=data.nomba_account_id,
+        )
+        print("valid:",valid)
+        if not valid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nomba credentials or account ID could not be verified",
+            )
+
         vault.store_nomba_credentials(str(hospital.id), data.client_id, data.client_secret)
         hospital.nomba_account_id = data.nomba_account_id
         hospital.nomba_onboarded = True

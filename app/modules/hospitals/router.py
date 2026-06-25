@@ -40,7 +40,7 @@ async def register(
 async def nomba_setup(data: NombaSetup):
     hospital = await Hospital.get_or_none(id=data.hospital_id)
     if not hospital:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Hospital profile not found for ID: {data.hospital_id}")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Hospital profile not found for ID!")
     return await hospital_service.setup_nomba(hospital, data)
 
 

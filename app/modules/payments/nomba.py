@@ -13,6 +13,7 @@ NOMBA_BASE_URL = settings.NOMBA_BASE_URL
 NOMBA_TOKEN_URL = f"{NOMBA_BASE_URL}/v1/auth/token/issue"
 NOMBA_REFRESH_URL = f"{NOMBA_BASE_URL}/v1/auth/token/refresh"
 NOMBA_REVOKE_URL = f"{NOMBA_BASE_URL}/v1/auth/token/revoke"
+NOMBA_PARENT_ACCOUNT_URL = f"{NOMBA_BASE_URL}/v1/accounts/parent"
 ACCESS_TOKEN_TTL = 1500
 
 
@@ -84,6 +85,35 @@ class NombaAuthService:
             )
         redis = await get_redis()
         await redis.delete(f"nomba:access_token:{hospital.id}")
+
+    @staticmethod
+    async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str) -> bool:
+        print("client_id",client_id)
+        print("client_secret",client_secret)
+        print("nomba_account_id",nomba_account_id)
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                NOMBA_TOKEN_URL,
+                headers={"accountId": nomba_account_id, "Content-Type": "application/json"},
+                json={
+                    "grant_type": "client_credentials",
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                },
+            )
+            if token_resp.status_code != 200:
+                return False
+            token_data = token_resp.json()["data"]
+            access_token = token_data["access_token"]
+
+            account_resp = await client.get(
+                NOMBA_PARENT_ACCOUNT_URL,
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "accountId": nomba_account_id,
+                },
+            )
+            return account_resp.status_code == 200
 
 
 __all__ = ['NombaAuthService']

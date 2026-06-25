@@ -13,8 +13,7 @@ settings = Settings()
 
 class VaultService:
     def __init__(self):
-        # self.client = self._build_client()
-        ...
+        self.client = self._build_client()
 
     def _build_client(self) -> hvac.Client:
         client = hvac.Client(url=settings.VAULT_AGENT_URL)

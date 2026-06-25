@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     VAULT_AGENT_URL: str 
 
-    NOMBA_BASE_URL: str = "https://api.nomba.com"
+    NOMBA_BASE_URL: str = "https://sandbox.nomba.com"
 
     NOMBA_WEBHOOK_SECRET: str 
 
