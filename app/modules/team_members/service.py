@@ -1,9 +1,11 @@
+from app.modules.patients.models import WardType
 import logging
 import secrets
 import json
 from uuid import UUID
 from datetime import datetime, timezone
 from tortoise.exceptions import IntegrityError
+from tortoise.transactions import in_transaction
 from fastapi import HTTPException, status
 from app.core.config import Settings
 from app.core.redis import get_redis
@@ -23,7 +25,7 @@ INVITE_TOKEN_PREFIX = "team_invite:"
 
 class TeamMemberService:
 
-    async def invite(self, hospital: Hospital, inviter_name: str, email: str) -> TeamMember:
+    async def invite(self, hospital: Hospital, ward: WardType, inviter_name: str, email: str) -> TeamMember:
         existing = await TeamMember.filter(hospital=hospital, email=email).first()
         if existing and existing.status == "accepted":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")
@@ -36,6 +38,7 @@ class TeamMemberService:
                 email=email,
                 role=TeamRole.CLERK,
                 status="pending",
+                ward=ward,
             )
         except IntegrityError:
             raise HTTPException(
@@ -57,7 +60,7 @@ class TeamMemberService:
 
         return member
 
-    async def accept_invite(self, token: str, name: str) -> dict:
+    async def accept_invite(self, token: str, name: str, phone_number: str) -> dict:
         redis = await get_redis()
         data_raw = await redis.get(f"{INVITE_TOKEN_PREFIX}{token}")
         if not data_raw:
@@ -78,25 +81,31 @@ class TeamMemberService:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
 
         temp_password = secrets.token_urlsafe(12)
-        user = await User.create(
-            email=email,
-            name=name,
-            password_hash=auth_service.hash_password(temp_password),
-            role="clerk",
-        )
-
-        member.user = user
-        member.status = "accepted"
-        member.password_set = False
-        member.accepted_at = datetime.now(timezone.utc)
-        try:
-            await member.save(update_fields=["user", "status", "password_set", "accepted_at", "updated_at"])
-        except IntegrityError:
-            await user.delete()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This user already holds this role in this hospital",
+    
+        async with in_transaction() as conn:
+            user = await User.create(
+                email=email,
+                name=name,
+                password_hash=auth_service.hash_password(temp_password),
+                role="clerk",
+                phone_number=phone_number,
+                using_db=conn,
             )
+
+            member.user_id = user.id
+            member.status = "accepted"
+            member.password_set = False
+            member.accepted_at = datetime.now(timezone.utc)
+            try:
+                await member.save(
+                    update_fields=["user_id", "status", "password_set", "accepted_at", "updated_at"],
+                    using_db=conn,
+                )
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This user already holds this role in this hospital",
+                )
 
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
         return {"member": member, "temporary_password": temp_password}

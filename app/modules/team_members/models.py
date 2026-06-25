@@ -10,9 +10,9 @@ class TeamRole(StrEnum):
 
 class TeamMember(models.Model):
     id = fields.UUIDField(pk=True)
-    hospital = fields.ForeignKeyField("models.Hospital", related_name="team_members")
-    user = fields.ForeignKeyField("models.User", related_name="team_memberships", null=True)
-    email = fields.CharField(max_length=255, unique=True)
+    hospital = fields.ForeignKeyField("models.Hospital", related_name="team_members", on_delete=fields.CASCADE)
+    user = fields.ForeignKeyField("models.User", related_name="team_memberships", null=True, on_delete=fields.CASCADE)
+    email = fields.CharField(max_length=255)
     role = fields.CharEnumField(TeamRole)
     status = fields.CharField(max_length=20, default="pending")
     ward = fields.CharEnumField(WardType, null=True)

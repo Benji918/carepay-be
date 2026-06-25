@@ -33,4 +33,11 @@ class TeamMemberUpdate(BaseModel):
     ward: Optional[WardType] = None
 
 
-__all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'TeamMemberUpdate']
+class InviteAcceptResponse(BaseModel):
+    message: str
+    email: str
+    temporary_password: str
+
+
+__all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'InviteAcceptResponse',
+           'TeamMemberUpdate', 'InviteAcceptResponse']

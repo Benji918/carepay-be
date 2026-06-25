@@ -4,8 +4,9 @@ from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, rbac
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.service import team_member_service
-from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse
+from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse, InviteAcceptResponse
 from app.core.validators import verify_email_domain
+from app.modules.patients.models import WardType
 
 router = APIRouter(prefix="/team", tags=["team"])
 auth_service = AuthService()
@@ -14,24 +15,26 @@ auth_service = AuthService()
 @router.post("/invite", response_model=TeamMemberResponse, status_code=201)
 async def invite(
     email: str = Form(...),
+    ward: WardType = Form(...),
     hospital: Hospital = Depends(rbac.require_hospital_admin),
     current_user: User = Depends(auth_service.get_current_user),
 ):
     verify_email_domain(email)
-    return await team_member_service.invite(hospital, current_user.email, email)
+    return await team_member_service.invite(hospital, ward, current_user.name or current_user.email, email)
 
 
-@router.post("/accept")
+@router.post("/accept", response_model=InviteAcceptResponse)
 async def accept_invite(
     token: str = Form(...),
     name: str = Form(...),
+    phone_number: str = Form(...),
 ):
-    result = await team_member_service.accept_invite(token, name)
-    return {
-        "message": "Invitation accepted successfully",
-        "email": result["member"].email,
-        "temporary_password": result["temporary_password"],
-    }
+    result = await team_member_service.accept_invite(token, name, phone_number)
+    return InviteAcceptResponse(
+        message="Invitation accepted successfully",
+        email=result["member"].email,
+        temporary_password=result["temporary_password"],
+    )
 
 
 @router.post("/set-password", response_model=TeamMemberResponse)
