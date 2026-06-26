@@ -5,7 +5,7 @@ from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
-from app.modules.hospitals.models import HospitalType, HospitalState
+from app.modules.hospitals.models import HospitalType, HospitalState, RecordManagement
 from app.core.validators import verify_email_domain
 
 class NombaSetup(BaseModel):
@@ -24,6 +24,7 @@ class HospitalRegister(BaseModel):
     admin_name: str
     hospital_type: HospitalType
     state: HospitalState
+    record_management: RecordManagement
 
     @field_validator("phone")
     @classmethod
@@ -49,8 +50,8 @@ class HospitalRegister(BaseModel):
     @field_validator("hospital_name", "admin_name")
     @classmethod
     def name_must_be_letters_only(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z]+", value):
-            raise ValueError("Must contain only letters (no numbers, spaces, or special characters)")
+        if not re.fullmatch(r"[A-Za-z]+(?:\s[A-Za-z]+)*", value):
+            raise ValueError("Must contain only letters and spaces (no numbers or special characters)")
         return value
 
     @field_validator("email")
@@ -60,6 +61,7 @@ class HospitalRegister(BaseModel):
         if not is_valid:
             raise ValueError("Email domain is not valid")
         return value
+
 
 
 class HospitalUpdate(BaseModel):
@@ -78,6 +80,7 @@ class HospitalResponse(BaseModel):
     address: Optional[str]
     hospital_type: HospitalType
     state: HospitalState
+    record_management: Optional[RecordManagement]
     is_verified: bool
     nomba_account_id: Optional[str]
     nomba_onboarded: bool

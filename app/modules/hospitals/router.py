@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Query
 from typing import Annotated
 from app.modules.auth.models import User
 from app.modules.auth.service import auth_service, rbac
-from app.modules.hospitals.models import Hospital, HospitalType, HospitalState
+from app.modules.hospitals.models import Hospital, HospitalType, HospitalState, RecordManagement
 from app.modules.hospitals.service import HospitalService
 from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, NombaSetup, BalanceResponse, TransactionListResponse
 
@@ -24,16 +24,18 @@ async def register(
     admin_name: Annotated[str, Form()],
     hospital_type: Annotated[HospitalType, Form()],
     state: Annotated[HospitalState, Form()],
+    record_management: Annotated[RecordManagement, Form()],
     address: Annotated[str | None, Form()] = None,
 ):
     data = HospitalRegister(
-        hospital_name=hospital_name.strip(),
+        hospital_name=hospital_name,
         email=email.lower().strip(),
         phone=phone,
         password=password,
-        admin_name=admin_name.strip(),
+        admin_name=admin_name,
         hospital_type=hospital_type,
         state=state,
+        record_management=record_management,
         address=address,
     )
     return await hospital_service.register(data)

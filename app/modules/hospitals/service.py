@@ -26,6 +26,10 @@ class HospitalService:
     async def register(self, data: HospitalRegister) -> Hospital:
         from app.modules.auth.service import AuthService
 
+        existing_hospital = await Hospital.filter(name=data.hospital_name.lower()).first()
+        if existing_hospital:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Hospital name already registered")
+
         existing_user = await User.filter(email=data.email).first()
         if existing_user:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
@@ -46,6 +50,7 @@ class HospitalService:
             address=data.address or "",
             hospital_type=data.hospital_type,
             state=data.state,
+            record_management=data.record_management,
             nomba_onboarded=False,
         )
 
