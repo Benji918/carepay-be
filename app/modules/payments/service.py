@@ -23,7 +23,7 @@ class PaymentService:
     @async_retry_with_backoff(max_attempts=4, base_delay=1.0, exceptions=(httpx.HTTPError, httpx.TimeoutException))
     async def create_virtual_account(self, hospital: Hospital, patient: AdmissionPatient, amount: int | None = None) -> dict:
         access_token = await nomba_auth.get_access_token(hospital)
-        account_ref = f"{hospital.id}_{patient.id}"
+        account_ref = f"admission_{hospital.id}_{patient.id}"
         account_name = f"{patient.first_name} {patient.last_name}"
         subAccountId = hospital.nomba_sub_account_id
 
