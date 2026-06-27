@@ -11,6 +11,7 @@ from app.core.validators import verify_email_domain
 class NombaSetup(BaseModel):
     hospital_id : uuid.UUID
     nomba_account_id: str
+    nomba_sub_account_id: str
     client_id: str
     client_secret: str
 

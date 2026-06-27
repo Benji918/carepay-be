@@ -22,7 +22,7 @@ class TransactionStatus(str, enum.Enum):
 class Invoice(models.Model):
     id = fields.UUIDField(pk=True)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="invoices", on_delete=fields.RESTRICT)
-    patient = fields.ForeignKeyField("models.Patient", related_name="invoices", on_delete=fields.RESTRICT)
+    patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="invoices", on_delete=fields.RESTRICT)
     invoice_number = fields.CharField(max_length=100, unique=True)
     description = fields.TextField()
     amount = fields.DecimalField(max_digits=12, decimal_places=2)
@@ -40,7 +40,7 @@ class Invoice(models.Model):
 class Transaction(models.Model):
     id = fields.UUIDField(pk=True)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="transactions", on_delete=fields.RESTRICT)
-    patient = fields.ForeignKeyField("models.Patient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
+    patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
     invoice = fields.ForeignKeyField("models.Invoice", related_name="transactions", on_delete=fields.SET_NULL, null=True)
 
     nomba_transaction_id = fields.CharField(max_length=255, null=True, unique=True)

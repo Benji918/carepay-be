@@ -102,6 +102,11 @@ class PasswordResetResponse(BaseModel):
     message: str
 
 
+class UserUpdate(BaseModel):
+    name: str | None = None
+    phone_number: str | None = None
+
+
 class UserResponse(BaseModel):
     id: UUID
     email: str

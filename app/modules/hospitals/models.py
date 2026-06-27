@@ -41,6 +41,7 @@ class Hospital(models.Model):
     is_verified = fields.BooleanField(default=False)
 
     nomba_account_id = fields.CharField(max_length=255, null=True)
+    nomba_sub_account_id = fields.CharField(max_length=255, null=True)
     nomba_onboarded = fields.BooleanField(default=False)
 
     created_at = fields.DatetimeField(auto_now_add=True)

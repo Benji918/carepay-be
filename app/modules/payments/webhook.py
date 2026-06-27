@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, HTTPException, Header
 from tortoise.exceptions import DoesNotExist
 from app.core.config import Settings
 from app.modules.payments.models import Transaction, Invoice, WebhookEvent, TransactionStatus, InvoiceStatus
-from app.modules.patients.models import Patient
+from app.modules.patients.models import AdmissionPatient, WalkInPatient
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +76,39 @@ async def handle_inbound_payment(payload: dict):
         logger.error("Webhook missing required fields: accountRef=%s, amount=%s", account_ref, amount)
         return
 
+    if account_ref.startswith("walkin_"):
+        try:
+            walk_in = await WalkInPatient.get(nomba_account_ref=account_ref).select_related("hospital")
+        except DoesNotExist:
+            logger.error("No walk-in patient found for accountRef: %s", account_ref)
+            return
+
+        transaction, created = await Transaction.get_or_create(
+            nomba_transaction_id=transaction_id,
+            defaults={
+                "hospital": walk_in.hospital,
+                "nomba_session_id": session_id,
+                "nomba_account_ref": account_ref,
+                "amount": amount,
+                "currency": "NGN",
+                "narration": narration,
+                "sender_account_name": sender_name,
+                "sender_bank_name": sender_bank,
+                "status": TransactionStatus.SUCCESS,
+                "source": "webhook",
+            },
+        )
+
+        if created:
+            walk_in.paid = True
+            walk_in.paid_at = datetime.now(timezone.utc)
+            await walk_in.save(update_fields=["paid", "paid_at", "updated_at"])
+            logger.info("Walk-in patient %s marked as paid", walk_in.id)
+
+        return
+
     try:
-        patient = await Patient.get(nomba_account_ref=account_ref).select_related("hospital")
+        patient = await AdmissionPatient.get(nomba_account_ref=account_ref).select_related("hospital")
     except DoesNotExist:
         logger.error("No patient found for accountRef: %s", account_ref)
         return

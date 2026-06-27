@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from uuid import UUID
 from app.modules.auth.service import AuthService, rbac
 from app.modules.hospitals.models import Hospital
-from app.modules.patients.models import Patient
+from app.modules.patients.models import AdmissionPatient
 from app.modules.patients.service import PatientService
 from app.modules.payments.models import Invoice, Transaction
 from app.modules.payments.service import PaymentService

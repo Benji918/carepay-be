@@ -6,37 +6,30 @@ from typing import Optional
 from app.modules.patients.models import WardType, PatientType
 
 
-class PatientCreate(BaseModel):
+class AdmissionPatientCreate(BaseModel):
     email: str
     password: str
-    first_name: str
-    last_name: str
+    full_name: str
     phone: str
-    date_of_birth: Optional[date] = None
-    address: Optional[str] = None
     ward: WardType
     patient_type: PatientType
+    his_number: Optional[str] = None
     amount: Decimal
 
 
-class PatientUpdate(BaseModel):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+class AdmissionPatientUpdate(BaseModel):
+    full_name: Optional[str] = None
     phone: Optional[str] = None
-    date_of_birth: Optional[date] = None
-    address: Optional[str] = None
     ward: Optional[WardType] = None
     patient_type: Optional[PatientType] = None
 
 
-class PatientResponse(BaseModel):
+class AdmissionPatientResponse(BaseModel):
     id: UUID
-    first_name: str
-    last_name: str
+    full_name: str
     phone: str
-    date_of_birth: Optional[date]
-    address: Optional[str]
     ward: str
+    his_number: Optional[str]
     patient_type: str
     nomba_account_ref: Optional[str]
     nomba_bank_account_number: Optional[str]
@@ -62,13 +55,13 @@ class CreatedInvoice(BaseModel):
     bank_name: Optional[str]
 
 
-class PatientCreateResponse(BaseModel):
-    patient: PatientResponse
+class AdmissionPatientCreateResponse(BaseModel):
+    patient: AdmissionPatientResponse
     invoice: CreatedInvoice
 
 
-class PatientListResponse(BaseModel):
-    items: list[PatientResponse]
+class AdmissionPatientListResponse(BaseModel):
+    items: list[AdmissionPatientResponse]
     total: int
     page: int
     limit: int
@@ -112,8 +105,43 @@ class TransactionHistoryResponse(BaseModel):
     limit: int
 
 
+class WalkInPatientCreate(BaseModel):
+    full_name: str
+    phone: str
+    patient_location: str
+    amount: Decimal
+    payer_name: str
+
+
+class WalkInPatientResponse(BaseModel):
+    id: UUID
+    full_name: str
+    phone: str
+    patient_location: str
+    amount: str
+    payer_name: str
+    nomba_bank_account_number: Optional[str]
+    nomba_bank_account_name: Optional[str]
+    nomba_bank_name: Optional[str]
+    nomba_account_status: str
+    paid: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class WalkInPatientListResponse(BaseModel):
+    items: list[WalkInPatientResponse]
+    total: int
+    page: int
+    limit: int
+
+
 __all__ = [
-    'PatientCreate', 'PatientUpdate', 'PatientResponse', 'PatientCreateResponse',
-    'PatientListResponse', 'CreatedInvoice', 
+    'AdmissionPatientCreate', 'AdmissionPatientUpdate', 'AdmissionPatientResponse', 'AdmissionPatientCreateResponse',
+    'AdmissionPatientListResponse', 'CreatedInvoice',
     'InvoiceItem', 'InvoiceListResponse', 'TransactionHistoryItem', 'TransactionHistoryResponse',
+    'WalkInPatientCreate', 'WalkInPatientResponse', 'WalkInPatientListResponse',
 ]

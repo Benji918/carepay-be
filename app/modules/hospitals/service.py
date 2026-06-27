@@ -97,8 +97,9 @@ class HospitalService:
 
         vault.store_nomba_credentials(str(hospital.id), data.client_id, data.client_secret)
         hospital.nomba_account_id = data.nomba_account_id
+        hospital.nomba_sub_account_id = data.nomba_sub_account_id
         hospital.nomba_onboarded = True
-        await hospital.save(update_fields=["nomba_account_id", "nomba_onboarded", "updated_at"])
+        await hospital.save(update_fields=["nomba_account_id", "nomba_sub_account_id", "nomba_onboarded", "updated_at"])
         return hospital
 
     async def get_by_user(self, user: User) -> Hospital:

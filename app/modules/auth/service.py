@@ -96,6 +96,14 @@ class AuthService:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
         return user
 
+    async def update_user(self, user: User, data) -> User:
+        if data.name is not None:
+            user.name = data.name
+        if data.phone_number is not None:
+            user.phone_number = data.phone_number
+        await user.save(update_fields=["name", "phone_number", "updated_at"])
+        return user
+
     async def reset_password(self, user: User, current_password: str, new_password: str) -> None:
         if not self.verify_password(current_password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")

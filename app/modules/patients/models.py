@@ -15,19 +15,16 @@ class PatientType(StrEnum):
     WALK_IN = "walk_in"
 
 
-class Patient(models.Model):
+class AdmissionPatient(models.Model):
     id = fields.UUIDField(pk=True)
     user = fields.OneToOneField("models.User", related_name="patient", on_delete=fields.CASCADE)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="patients", on_delete=fields.RESTRICT)
 
-    first_name = fields.CharField(max_length=100)
-    last_name = fields.CharField(max_length=100)
+    full_name = fields.CharField(max_length=100)
     phone = fields.CharField(max_length=20)
-    date_of_birth = fields.DateField(null=True)
-    address = fields.TextField(null=True)
     ward = fields.CharEnumField(WardType)
     patient_type = fields.CharEnumField(PatientType, default=PatientType.ADMISSION)
-
+    his_number = fields.CharField(max_length=30, null=True)
     nomba_account_ref = fields.CharField(max_length=255, null=True, unique=True)
     nomba_bank_account_number = fields.CharField(max_length=20, null=True)
     nomba_bank_account_name = fields.CharField(max_length=255, null=True)
@@ -39,7 +36,31 @@ class Patient(models.Model):
     updated_at = fields.DatetimeField(auto_now=True)
 
     class Meta:
-        table = "patients"
+        table = "admission_patients"
 
 
-__all__ = ['Patient', 'WardType', 'PatientType']
+class WalkInPatient(models.Model):
+    id = fields.UUIDField(pk=True)
+    hospital = fields.ForeignKeyField("models.Hospital", related_name="walk_in_patients", on_delete=fields.RESTRICT)
+    full_name = fields.CharField(max_length=100)
+    phone = fields.CharField(max_length=20)
+    patient_location = fields.CharField(max_length=255)
+    amount = fields.DecimalField(max_digits=12, decimal_places=2)
+    payer_name = fields.CharField(max_length=100)
+    nomba_account_ref = fields.CharField(max_length=255, null=True, unique=True)
+    nomba_bank_account_number = fields.CharField(max_length=20, null=True)
+    nomba_bank_account_name = fields.CharField(max_length=255, null=True)
+    nomba_bank_name = fields.CharField(max_length=255, null=True)
+    nomba_account_holder_id = fields.CharField(max_length=255, null=True)
+    nomba_account_status = fields.CharField(max_length=20, default="pending")
+
+    paid = fields.BooleanField(default=False)
+    paid_at = fields.DatetimeField(null=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "walk_in_patients"
+
+
+__all__ = ['AdmissionPatient', 'WalkInPatient', 'WardType', 'PatientType']
