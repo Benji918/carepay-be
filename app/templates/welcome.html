@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+
+body{
+    margin:0;
+    background:#f3f3f3;
+    font-family:'Inter',Arial,sans-serif;
+}
+
+
+.wrapper{
+    width:100%;
+    padding:25px 0;
+}
+
+
+
+.container{
+
+    width:740px;
+    max-width:100%;
+    margin:auto;
+    background:#ffffff;
+    overflow:hidden;
+
+}
+
+
+/* TOP SCALLOP */
+
+.top-pattern{
+
+    height:35px;
+    background:
+    radial-gradient(circle at 25px 0,#d8e8e2 25px,transparent 26px) repeat-x;
+
+    background-size:50px 35px;
+}
+
+
+
+/* HEADER */
+
+.header{
+
+    padding:42px 60px 35px;
+
+}
+
+
+.logo{
+
+    font-size:31px;
+    font-weight:700;
+    color:#292929;
+
+}
+
+
+.logo span{
+
+    color:#16784f;
+
+}
+
+
+
+/* BODY */
+
+
+.content{
+
+    padding:25px 60px;
+
+}
+
+
+
+h1{
+
+    margin:0 0 20px;
+
+    font-size:40px;
+
+    line-height:1.25;
+
+    letter-spacing:-1px;
+
+    font-weight:750;
+
+    color:#303033;
+
+}
+
+
+
+.intro{
+
+    font-size:22px;
+
+    line-height:1.5;
+
+    color:#777;
+
+    margin:0;
+
+}
+
+
+
+
+.image{
+
+    text-align:center;
+
+    padding:45px 0;
+
+}
+
+
+.image img{
+
+    width:220px;
+
+}
+
+
+
+
+
+.description{
+
+
+font-size:20px;
+
+line-height:1.55;
+
+color:#777;
+
+}
+
+
+
+
+
+.button{
+
+padding:38px 0;
+
+
+}
+
+
+
+.button a{
+
+
+display:block;
+
+background:#19784e;
+
+color:white;
+
+text-align:center;
+
+text-decoration:none;
+
+font-size:21px;
+
+font-weight:600;
+
+padding:22px;
+
+border-radius:32px;
+
+
+}
+
+
+
+
+
+.title{
+
+
+font-size:21px;
+
+font-weight:700;
+
+color:#333;
+
+margin-top:15px;
+
+
+}
+
+
+
+
+
+.list{
+
+
+padding-left:20px;
+
+}
+
+
+
+.list li{
+
+
+font-size:18px;
+
+line-height:1.55;
+
+color:#777;
+
+margin-bottom:12px;
+
+
+}
+
+
+
+.end-text{
+
+
+font-size:18px;
+
+line-height:1.55;
+
+color:#777;
+
+margin-top:45px;
+
+
+}
+
+
+
+
+
+/* FOOTER */
+
+
+.footer{
+
+
+border-top:1px solid #eeeeee;
+
+padding:45px 60px 50px;
+
+font-size:15px;
+
+color:#999;
+
+line-height:1.5;
+
+}
+
+
+
+.footer strong{
+
+
+color:#16784f;
+
+}
+
+
+
+
+.bottom-pattern{
+
+
+height:40px;
+
+background:
+
+radial-gradient(circle at 25px 40px,#d8e8e2 25px,transparent 26px)
+
+repeat-x;
+
+
+background-size:50px 40px;
+
+
+}
+
+
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<table class="wrapper">
+
+<tr>
+
+<td>
+
+
+<table class="container">
+
+
+
+<tr>
+
+<td class="top-pattern"></td>
+
+</tr>
+
+
+
+
+<tr>
+
+<td class="header">
+
+<div class="logo">
+
+Care<span>Pay</span>
+
+</div>
+
+
+</td>
+
+</tr>
+
+
+
+
+
+
+<tr>
+
+<td class="content">
+
+
+
+<h1>
+
+Welcome to CarePay, {{ admin_name }}!
+
+</h1>
+
+
+
+<p class="intro">
+
+Your account has been set up and you are now officially 
+part of <b>{{ hospital_name }}’s CarePay team.</b> We're excited to have you on board.
+
+</p>
+
+
+
+
+
+<div class="image">
+
+<img src="https://cdn-icons-png.flaticon.com/512/2966/2966327.png">
+
+</div>
+
+
+
+
+
+
+
+<p class="description">
+
+
+CarePay enables instant payment and verification at your clinic's 
+bill points — whether for drugs, treatment, or recurring in-patient 
+care. Patients can pay from anywhere, avoiding long queues, and 
+care continues without interruption.
+
+
+</p>
+
+
+
+
+
+
+<div class="button">
+
+<a href="{{ dashboard_url }}">
+
+Go to My Dashboard
+
+</a>
+
+</div>
+
+
+
+
+
+
+
+<p class="title">
+
+Here's what you'll be doing as a {{ role_label }}:
+
+</p>
+
+
+
+
+
+<ul class="list">
+
+
+<li>
+Generate temporary account numbers for one-time instant payments at the pharmacy or treatment desk.
+</li>
+
+
+<li>
+Generate static account numbers for recurring in-patients who need to make regular payments from home.
+</li>
+
+
+
+<li>
+Confirm payments and update patient records accordingly.
+</li>
+
+
+
+<li>
+Generate receipts or payment statements when requested by patients or the clinic.
+</li>
+
+
+
+</ul>
+
+
+
+
+
+
+
+<p class="end-text">
+
+
+Your work keeps the clinic running smoothly and patients cared 
+for without the wait. If you have questions, your admin is your 
+first point of contact.
+
+
+</p>
+
+
+
+
+
+
+</td>
+
+</tr>
+
+
+
+
+
+
+
+<tr>
+
+<td class="footer">
+
+
+You received this email because you completed your profile as part of a CarePay clinic team.
+
+
+<br><br>
+
+
+© 2024 CarePay. All rights reserved.
+
+
+<br><br>
+
+
+<strong>
+
+support@carepay.com
+
+</strong>
+
+
+
+</td>
+
+
+</tr>
+
+
+
+
+
+
+<tr>
+
+<td class="bottom-pattern"></td>
+
+</tr>
+
+
+
+
+</table>
+
+
+</td>
+
+</tr>
+
+
+</table>
+
+
+
+</body>
+
+</html>

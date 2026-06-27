@@ -3,14 +3,14 @@ import logging
 import secrets
 import json
 from uuid import UUID
-from app.modules.team_members.tasks import send_invite_email_task
+from app.modules.team_members.tasks import send_invite_email_task, send_welcome_email_task
 from datetime import datetime, timezone
 from tortoise.exceptions import IntegrityError
 from tortoise.transactions import in_transaction
 from fastapi import HTTPException, status
 from app.core.config import Settings
 from app.core.redis import get_redis
-from app.core.email import send_email, build_invite_email
+# from app.core.email import send_email, build_invite_email
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
 from app.modules.hospitals.models import Hospital
@@ -109,7 +109,11 @@ class TeamMemberService:
                 )
 
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
-        return {"member": member, "temporary_password": temp_password}
+
+        dashboard_url = f"{settings.FRONTEND_URL}/dashboard"
+        send_welcome_email_task.delay(member.name, member.hospital.name, email, dashboard_url)
+        
+        return {"member": member}
 
     async def set_password(self, user: User, new_password: str, confirm_password: str) -> dict:
         if new_password != confirm_password:

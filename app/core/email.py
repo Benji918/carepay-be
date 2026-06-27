@@ -2,10 +2,20 @@ import logging
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from pathlib import Path
+from jinja2 import Environment, FileSystemLoader
 from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
 settings = Settings()
+
+template_dir = Path(__file__).resolve().parent.parent / "templates"
+env = Environment(loader=FileSystemLoader(str(template_dir)))
+
+
+def render_template(template_name: str, **kwargs) -> str:
+    template = env.get_template(template_name)
+    return template.render(**kwargs)
 
 
 def send_email(to: str, subject: str, html_body: str):
@@ -23,48 +33,32 @@ def send_email(to: str, subject: str, html_body: str):
     logger.info("Email sent to %s — subject: %s", to, subject)
 
 
+def build_welcome_email(admin_name: str, hospital_name: str, dashboard_url: str, role_label: str = "Administrator") -> str:
+    return render_template(
+        "welcome.html",
+        admin_name=admin_name,
+        hospital_name=hospital_name,
+        dashboard_url=dashboard_url,
+        role_label=role_label,
+    )
+
+
+
+
 def build_invite_email(inviter_name: str, hospital_name: str, invite_url: str) -> str:
-    return f"""<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family: Arial, sans-serif; padding: 24px; background: #f5f5f5;">
-  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; padding: 32px;">
-    <h2 style="color: #1a56db;">You're invited to join {hospital_name}</h2>
-    <p style="color: #374151; line-height: 1.6;">
-      <strong>{inviter_name}</strong> has invited you to join <strong>{hospital_name}</strong>
-      on CarePay as a team member.
-    </p>
-    <p style="color: #374151; line-height: 1.6;">
-      Click the button below to accept the invitation. This link expires in {settings.INVITE_EXPIRE_HOURS} hours.
-    </p>
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="{invite_url}" style="background: #1a56db; color: white; padding: 12px 32px; border-radius: 6px; text-decoration: none; font-weight: bold;">
-        Accept Invitation
-      </a>
-    </div>
-    <p style="color: #6b7280; font-size: 12px;">
-      If you did not expect this invitation, you can safely ignore this email.
-    </p>
-  </div>
-</body>
-</html>"""
+    return render_template(
+        "accept-invitation.html",
+        inviter_name=inviter_name,
+        hospital_name=hospital_name,
+        invite_url=invite_url,
+        expire_hours=settings.INVITE_EXPIRE_HOURS,
+    )
 
 
-def build_password_reset_email(reset_url: str) -> str:
-    return f"""<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family: Arial, sans-serif; padding: 24px; background: #f5f5f5;">
-  <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; padding: 32px;">
-    <h2 style="color: #1a56db;">Password Reset</h2>
-    <p style="color: #374151; line-height: 1.6;">
-      Click the button below to reset your password. This link expires in 1 hour.
-    </p>
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="{reset_url}" style="background: #1a56db; color: white; padding: 12px 32px; border-radius: 6px; text-decoration: none; font-weight: bold;">
-        Reset Password
-      </a>
-    </div>
-  </div>
-</body>
-</html>"""
+
+def build_password_reset_email(reset_url: str, expire_hours: int = 24) -> str:
+    return render_template(
+        "reset-password.html",
+        reset_url=reset_url,
+        expire_hours=expire_hours,
+    )

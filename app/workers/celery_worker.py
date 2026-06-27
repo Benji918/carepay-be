@@ -4,5 +4,7 @@ from app.modules.reconciliation.tasks import (
     requery_pending_transactions,
     token_refresh_heartbeat,
 )
+from app.modules.team_members import tasks as team_tasks
+from app.modules.hospitals import tasks as hospital_tasks
 
 app = celery_app

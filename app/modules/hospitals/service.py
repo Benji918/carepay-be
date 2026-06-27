@@ -3,6 +3,7 @@ from uuid import UUID
 from decimal import Decimal
 from fastapi import HTTPException, status
 from tortoise.exceptions import IntegrityError
+from tortoise.transactions import in_transaction
 from app.core.vault import VaultService
 from app.modules.auth.models import User
 from app.modules.team_members.models import TeamRole, TeamMember
@@ -12,6 +13,7 @@ from app.modules.payments.nomba import NombaAuthService
 from app.modules.payments.service import PaymentService
 from app.modules.payments.models import Transaction
 from app.core.config import Settings
+from .tasks import send_welcome_email_task
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,7 @@ class HospitalService:
 
     async def register(self, data: HospitalRegister) -> Hospital:
         from app.modules.auth.service import AuthService
+        from app.modules.team_members.tasks import send_welcome_email_task
 
         existing_hospital = await Hospital.filter(name=data.hospital_name.lower()).first()
         if existing_hospital:
@@ -34,41 +37,46 @@ class HospitalService:
         if existing_user:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
-        user = await User.create(
-            name=data.admin_name,
-            email=data.email,
-            password_hash=AuthService.hash_password(data.password),
-            phone_number=data.phone,
-            role="admin",
-        )
-
-        hospital = await Hospital.create(
-            user=user,
-            name=data.hospital_name,
-            email=data.email,
-            phone=data.phone,
-            address=data.address or "",
-            hospital_type=data.hospital_type,
-            state=data.state,
-            record_management=data.record_management,
-            nomba_onboarded=False,
-        )
-
-        try:
-            await TeamMember.create(
-                user=user,
-                hospital=hospital,
+        async with in_transaction() as conn:
+            user = await User.create(
+                name=data.admin_name,
                 email=data.email,
-                role=TeamRole.ADMIN,
-                status="accepted",
+                password_hash=AuthService.hash_password(data.password),
+                phone_number=data.phone,
+                role="admin",
+                using_db=conn,
             )
-        except IntegrityError:
-            await hospital.delete()
-            await user.delete()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This hospital already has an admin with this user",
+
+            hospital = await Hospital.create(
+                user=user,
+                name=data.hospital_name,
+                email=data.email,
+                phone=data.phone,
+                address=data.address or "",
+                hospital_type=data.hospital_type,
+                state=data.state,
+                record_management=data.record_management,
+                nomba_onboarded=False,
+                using_db=conn,
             )
+
+            try:
+                await TeamMember.create(
+                    user=user,
+                    hospital=hospital,
+                    email=data.email,
+                    role=TeamRole.ADMIN,
+                    status="accepted",
+                    using_db=conn,
+                )
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This hospital already has an admin with this user",
+                )
+
+        dashboard_url = f"{settings.FRONTEND_URL}/dashboard"
+        send_welcome_email_task.delay(data.admin_name, data.hospital_name, data.email, dashboard_url, "Administrator")
 
         return hospital
 
