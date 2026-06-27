@@ -78,6 +78,30 @@ class RefreshRequest(BaseModel):
     refresh_token: str
 
 
+class PasswordResetRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+    @field_validator('new_password')
+    @classmethod
+    def password_must_be_at_least_8_characters(cls, value: str) -> str:
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return value
+
+    @field_validator('confirm_password')
+    @classmethod
+    def passwords_must_match(cls, value: str, info) -> str:
+        if 'new_password' in info.data and value != info.data['new_password']:
+            raise ValueError("Passwords do not match")
+        return value
+
+
+class PasswordResetResponse(BaseModel):
+    message: str
+
+
 class UserResponse(BaseModel):
     id: UUID
     email: str

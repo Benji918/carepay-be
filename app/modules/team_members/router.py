@@ -4,7 +4,7 @@ from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, rbac
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.service import team_member_service
-from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse, InviteAcceptResponse, SetPasswordResponse
+from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse, InviteAcceptResponse, SetPasswordResponse, TeamMemberResetPasswordResponse
 from app.core.validators import verify_email_domain
 from app.modules.patients.models import WardType
 
@@ -75,3 +75,15 @@ async def remove_member(
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
     await team_member_service.remove_member(hospital, member_id)
+
+
+@router.post("/members/{member_id}/reset-password", response_model=TeamMemberResetPasswordResponse)
+async def reset_member_password(
+    member_id: UUID,
+    hospital: Hospital = Depends(rbac.require_hospital_admin),
+):
+    result = await team_member_service.reset_member_password(hospital, member_id)
+    return TeamMemberResetPasswordResponse(
+        message="Password reset email has been sent to the team member.",
+        email=result["member"].email,
+    )

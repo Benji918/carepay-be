@@ -3,7 +3,7 @@ import logging
 import secrets
 import json
 from uuid import UUID
-from app.modules.team_members.tasks import send_invite_email_task, send_welcome_email_task
+from app.modules.team_members.tasks import send_invite_email_task, send_welcome_email_task, send_password_reset_email_task
 from datetime import datetime, timezone
 from tortoise.exceptions import IntegrityError
 from tortoise.transactions import in_transaction
@@ -22,6 +22,7 @@ settings = Settings()
 auth_service = AuthService()
 
 INVITE_TOKEN_PREFIX = "team_invite:"
+RESET_TOKEN_PREFIX = "password_reset:"
 
 
 class TeamMemberService:
@@ -158,6 +159,28 @@ class TeamMemberService:
 
     async def get_member_by_user(self, user: User) -> TeamMember | None:
         return await TeamMember.get_or_none(user=user, status="accepted").select_related("hospital")
+
+    async def reset_member_password(self, hospital: Hospital, member_id: UUID) -> dict:
+        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
+        if member.status != "accepted" or not member.user:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Team member has not accepted the invitation yet")
+        if member.role == TeamRole.ADMIN:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot reset password for an admin")
+
+        token = secrets.token_urlsafe(32)
+        redis = await get_redis()
+        await redis.setex(
+            f"{RESET_TOKEN_PREFIX}{token}",
+            settings.INVITE_EXPIRE_HOURS * 3600,
+            json.dumps({"member_id": str(member.id), "email": member.email}),
+        )
+
+        reset_url = f"{settings.FRONTEND_URL}/set-password?token={token}"
+        send_password_reset_email_task.delay(member.email, reset_url)
+
+        return {"member": member}
 
 
 team_member_service = TeamMemberService()

@@ -96,6 +96,21 @@ class AuthService:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
         return user
 
+    async def reset_password(self, user: User, current_password: str, new_password: str) -> None:
+        if not self.verify_password(current_password, user.password_hash):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+        if len(new_password) < 8:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must be at least 8 characters")
+
+        user.password_hash = self.hash_password(new_password)
+        await user.save(update_fields=["password_hash", "updated_at"])
+
+        from app.modules.team_members.models import TeamMember
+        member = await TeamMember.get_or_none(user=user, status="accepted")
+        if member and not member.password_set:
+            member.password_set = True
+            await member.save(update_fields=["password_set", "updated_at"])
+
     @staticmethod
     async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
         payload = AuthService.decode_token(credentials.credentials)

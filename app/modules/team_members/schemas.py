@@ -46,5 +46,10 @@ class SetPasswordResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class TeamMemberResetPasswordResponse(BaseModel):
+    message: str
+    email: str
+
+
 __all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'InviteAcceptResponse',
-           'TeamMemberUpdate', 'SetPasswordResponse']
+           'TeamMemberUpdate', 'SetPasswordResponse', 'TeamMemberResetPasswordResponse']

@@ -1,7 +1,8 @@
+from celery.bin.control import status
 from fastapi import APIRouter, Depends
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
-from app.modules.auth.schemas import UserLogin, TokenResponse, UserResponse, RefreshRequest
+from app.modules.auth.schemas import UserLogin, TokenResponse, UserResponse, RefreshRequest, PasswordResetRequest, PasswordResetResponse
 from app.modules.team_members.models import TeamMember
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -21,6 +22,15 @@ async def login(data: UserLogin):
 async def refresh(data: RefreshRequest):
     result = await auth_service.refresh_tokens(data.refresh_token)
     return TokenResponse(access_token=result["access_token"], refresh_token=result["refresh_token"])
+
+
+@router.post("/reset-password", response_model=PasswordResetResponse, status_code=status.HTTP_200_OK)
+async def reset_password(
+    data: PasswordResetRequest,
+    current_user: User = Depends(auth_service.get_current_user),
+):
+    await auth_service.reset_password(current_user, data.current_password, data.new_password)
+    return PasswordResetResponse(message="Password reset successfully")
 
 
 @router.get("/me", response_model=UserResponse)
