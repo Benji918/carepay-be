@@ -62,6 +62,7 @@ class PaymentService:
         access_token = await nomba_auth.get_access_token(hospital)
         account_ref = f"walkin_{hospital.id}_{walk_in.id}"
         expiry = datetime.now(timezone.utc) + timedelta(days=WALK_IN_ACCOUNT_DAYS)
+        subAccountId = hospital.nomba_sub_account_id
 
         body = {
             "accountRef": account_ref,
@@ -73,7 +74,7 @@ class PaymentService:
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
-                f"{NOMBA_BASE_URL}/v1/accounts/virtual",
+                f"{NOMBA_BASE_URL}/v1/accounts/virtual/{subAccountId}",
                 headers={
                     "Authorization": f"Bearer {access_token}",
                     "accountId": hospital.nomba_account_id,
