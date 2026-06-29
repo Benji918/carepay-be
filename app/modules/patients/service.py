@@ -22,12 +22,71 @@ class PatientService:
     async def create(self, user: User, data: AdmissionPatientCreate) -> dict:
         """Create an admission patient and provision a Nomba virtual account.
 
+        If the patient already has a ``nomba_account_ref`` the existing virtual
+        account is fetched from Nomba instead of creating a duplicate.
+
         Returns the patient profile together with the virtual account details
-        the patient can use to make payment.  No invoice is created; payment
-        tracking is done entirely through the transaction model.
+        the patient can use to make payment.
         """
         hospital = await user.hospital
 
+        # -- Check whether this user already has a patient record ------------
+        existing = await AdmissionPatient.get_or_none(user=user, hospital=hospital)
+
+        if existing:
+            if existing.nomba_account_ref:
+                # Patient already has a virtual account — fetch from Nomba
+                # to get the latest details and prevent duplicate creation.
+                try:
+                    identifier = existing.nomba_account_ref
+                    account = await payment_service.lookup_virtual_account(hospital, identifier)
+
+                    existing.nomba_bank_account_number = account.get("bankAccountNumber")
+                    existing.nomba_bank_account_name = account.get("bankAccountName")
+                    existing.nomba_bank_name = account.get("bankName")
+                    existing.nomba_account_holder_id = account.get("accountHolderId")
+                    existing.nomba_account_status = "active"
+                    # await existing.save(update_fields=[
+                    #     "nomba_bank_account_number", "nomba_bank_account_name",
+                    #     "nomba_bank_name", "nomba_account_holder_id",
+                    #     "nomba_account_status", "updated_at",
+                    # ])
+                except Exception as e:
+                    logger.error(
+                        "Failed to fetch existing virtual account for patient %s: %s",
+                        existing.id, e,
+                    )
+                    raise HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail=f"Failed to fetch existing virtual account: {e}",
+                    )
+            else:
+                # Patient exists but the previous virtual account creation
+                # must have failed — try again.
+                try:
+                    await payment_service.create_virtual_account(hospital, existing, amount=data.amount)
+                except Exception as e:
+                    logger.error(
+                        "Virtual account creation failed for patient %s: %s",
+                        existing.id, e,
+                    )
+                    raise HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail=f"Failed to create virtual account: {e}",
+                    )
+
+            return {
+                "patient": existing,
+                "virtual_account": {
+                    "account_number": existing.nomba_bank_account_number,
+                    "account_name": existing.nomba_bank_account_name,
+                    "bank_name": existing.nomba_bank_name,
+                    "amount": data.amount,
+                },
+            }
+
+        # -- New patient — create both the patient record and the Nomba
+        #    virtual account inside a single database transaction.
         async with in_transaction() as conn:
             patient = await AdmissionPatient.create(
                 user=user,

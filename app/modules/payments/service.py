@@ -107,7 +107,7 @@ class PaymentService:
     async def suspend_virtual_account(self, hospital: Hospital, patient: AdmissionPatient):
         """Suspend a patient's virtual account on Nomba."""
         access_token = await nomba_auth.get_access_token(hospital)
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.put(
                 f"{NOMBA_BASE_URL}/v1/accounts/suspend/{patient.nomba_account_holder_id}",
                 headers={
@@ -124,7 +124,7 @@ class PaymentService:
     async def lookup_virtual_account(self, hospital: Hospital, virtual_acct_number: str) -> dict:
         """Look up a Nomba virtual account by its account number."""
         access_token = await nomba_auth.get_access_token(hospital)
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(
                 f"{NOMBA_BASE_URL}/v1/accounts/virtual/{virtual_acct_number}",
                 headers={

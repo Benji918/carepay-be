@@ -40,7 +40,8 @@ async def list_patients(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List admission patients for the current hospital."""
-    return await patient_service.list_patients(current_user.hospital, page, limit)
+    hospital = await current_user.hospital
+    return await patient_service.list_patients(hospital, page, limit)
 
 
 @router.get("/{patient_id}", response_model=AdmissionPatientResponse)
@@ -49,7 +50,8 @@ async def get_patient(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Get a single admission patient by ID."""
-    return await patient_service.get_patient(current_user.hospital, patient_id)
+    hospital = await current_user.hospital
+    return await patient_service.get_patient(hospital, patient_id)
 
 
 @router.patch("/{patient_id}", response_model=AdmissionPatientResponse)
@@ -72,8 +74,8 @@ async def delete_patient(
     await patient_service.delete_patient(hospital, patient_id)
 
 
-@router.post("/{patient_id}/suspend", response_model=AdmissionPatientResponse)
-async def suspend_patient(
+@router.post("/{patient_id}/suspend-virtual-account", response_model=AdmissionPatientResponse)
+async def suspend_virtual_account(
     patient_id: UUID,
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
@@ -90,16 +92,18 @@ async def patient_transactions(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List transactions for an admission patient with pagination."""
-    patient = await patient_service.get_patient(current_user.hospital, patient_id)
+    hospital = await current_user.hospital
+    patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.get_transactions(patient, page, limit)
 
 
 @walkin_router.post("", response_model=WalkInPatientResponse, status_code=201)
 async def create_walk_in(
     data: WalkInPatientCreate,
-    hospital: Hospital = Depends(rbac.require_hospital_access),
+    current_user: User = Depends(auth_service.get_current_user),
 ):
     """Create a walk-in patient with a Nomba virtual account."""
+    hospital = await current_user.hospital
     return await walkin_service.create(hospital, data)
 
 
@@ -107,18 +111,20 @@ async def create_walk_in(
 async def list_walk_ins(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    hospital: Hospital = Depends(rbac.require_hospital_access),
+    current_user: User = Depends(auth_service.get_current_user),
 ):
     """List walk-in patients for the current hospital."""
+    hospital = await current_user.hospital
     return await walkin_service.list(hospital, page, limit)
 
 
 @walkin_router.get("/{patient_id}", response_model=WalkInPatientResponse)
 async def get_walk_in(
     patient_id: UUID,
-    hospital: Hospital = Depends(rbac.require_hospital_access),
+    current_user: User = Depends(auth_service.get_current_user),
 ):
     """Get a single walk-in patient by ID."""
+    hospital = await current_user.hospital
     return await walkin_service.get(hospital, patient_id)
 
 
