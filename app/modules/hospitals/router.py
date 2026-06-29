@@ -73,12 +73,11 @@ async def balance(hospital: Hospital = Depends(rbac.require_hospital_access)):
 
 @router.get("/me/transactions", response_model=TransactionListResponse)
 async def transactions(
-    data: HospitalTransactionRequest,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    auth_service: AuthService = Depends(auth_service.get_current_user),
+    current_user: User = Depends(rbac.require_hospital_access),
 ):
-    hospital = await Hospital.get_or_none(user_id=auth_service.user.id)
+    hospital = await Hospital.get_or_none(user_id=current_user.id)
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return await hospital_service.get_transactions(hospital, page, limit)

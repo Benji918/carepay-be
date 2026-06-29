@@ -2,11 +2,12 @@ import httpx
 import logging
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
+from typing import Optional
 from app.core.retry import async_retry_with_backoff
 from app.modules.payments.nomba import NombaAuthService
 from app.modules.hospitals.models import Hospital
 from app.modules.patients.models import AdmissionPatient, PatientType, WalkInPatient
-from app.modules.payments.models import Invoice, Transaction, TransactionStatus
+from app.modules.payments.models import Transaction, TransactionStatus
 from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -19,9 +20,15 @@ WALK_IN_ACCOUNT_DAYS = 1
 
 
 class PaymentService:
+    """Client for interacting with Nomba payment APIs.
+
+    Handles virtual account lifecycle (create, suspend, lookup) as well as
+    transaction reconciliation actions (requery, fetch sub-account txns).
+    """
 
     @async_retry_with_backoff(max_attempts=4, base_delay=1.0, exceptions=(httpx.HTTPError, httpx.TimeoutException))
     async def create_virtual_account(self, hospital: Hospital, patient: AdmissionPatient, amount: int | None = None) -> dict:
+        """Create a Nomba virtual account linked to an admission patient."""
         access_token = await nomba_auth.get_access_token(hospital)
         account_ref = f"admission_{hospital.id}_{patient.id}"
         account_name = f"{patient.first_name} {patient.last_name}"
@@ -34,7 +41,7 @@ class PaymentService:
             "expectedAmount": amount
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 f"{NOMBA_BASE_URL}/v1/accounts/virtual/{subAccountId}",
                 headers={
@@ -59,6 +66,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=4, base_delay=1.0, exceptions=(httpx.HTTPError, httpx.TimeoutException))
     async def create_walk_in_virtual_account(self, hospital: Hospital, walk_in: WalkInPatient) -> dict:
+        """Create a Nomba virtual account for a walk-in patient with 1-day expiry."""
         access_token = await nomba_auth.get_access_token(hospital)
         account_ref = f"walkin_{hospital.id}_{walk_in.id}"
         expiry = datetime.now(timezone.utc) + timedelta(days=WALK_IN_ACCOUNT_DAYS)
@@ -72,7 +80,7 @@ class PaymentService:
             "expiryDate": expiry.strftime("%Y-%m-%d")
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 f"{NOMBA_BASE_URL}/v1/accounts/virtual/{subAccountId}",
                 headers={
@@ -97,6 +105,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
     async def suspend_virtual_account(self, hospital: Hospital, patient: AdmissionPatient):
+        """Suspend a patient's virtual account on Nomba."""
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.put(
@@ -113,6 +122,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
     async def lookup_virtual_account(self, hospital: Hospital, virtual_acct_number: str) -> dict:
+        """Look up a Nomba virtual account by its account number."""
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
@@ -127,6 +137,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
     async def requery_transaction(self, hospital: Hospital, session_id: str) -> dict:
+        """Re-query a Nomba transaction by its session ID to confirm its status."""
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
@@ -141,6 +152,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=3, base_delay=2.0, exceptions=(httpx.HTTPError,))
     async def fetch_parent_balance(self, hospital: Hospital) -> Decimal:
+        """Fetch the hospital's Nomba parent account balance."""
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
@@ -152,6 +164,80 @@ class PaymentService:
             )
             response.raise_for_status()
             return Decimal(str(response.json()["data"]["amount"]))
+
+    @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
+    async def fetch_sub_account_transactions(
+        self,
+        hospital: Hospital,
+        date_from: str,
+        date_to: str,
+        cursor: Optional[str] = None,
+        limit: int = 100,
+    ) -> dict:
+        """Fetch a single page of transactions on a Nomba sub-account.
+
+        Arguments:
+            hospital: The hospital whose sub-account to query.
+            date_from: ISO-8601 start datetime string (UTC).
+            date_to: ISO-8601 end datetime string (UTC).
+            cursor: Pagination cursor from a previous response (None = first page).
+            limit: Page size (max 100).
+
+        Returns:
+            The parsed JSON response containing ``results`` and ``cursor``.
+        """
+        access_token = await nomba_auth.get_access_token(hospital)
+        params = {
+            "dateFrom": date_from,
+            "dateTo": date_to,
+            "limit": str(limit),
+        }
+        if cursor:
+            params["cursor"] = cursor
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                f"{NOMBA_BASE_URL}/v1/transactions/accounts/{hospital.nomba_sub_account_id}",
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "accountId": hospital.nomba_account_id,
+                },
+                params=params,
+            )
+            response.raise_for_status()
+            return response.json()["data"]
+
+    async def fetch_all_sub_account_transactions(
+        self,
+        hospital: Hospital,
+        date_from: str,
+        date_to: str,
+    ) -> list[dict]:
+        """Fetch every page of transactions on a Nomba sub-account.
+
+        Handles pagination internally by following the ``cursor`` returned by
+        Nomba until there are no more pages.
+
+        Returns:
+            A flat list of all transaction dictionaries.
+        """
+        all_results: list[dict] = []
+        cursor: Optional[str] = None
+
+        while True:
+            page = await self.fetch_sub_account_transactions(
+                hospital, date_from, date_to, cursor=cursor,
+            )
+            all_results.extend(page.get("results", []))
+            cursor = page.get("cursor")
+            if not cursor:
+                break
+
+        logger.info(
+            "Fetched %d transactions for hospital %s (%s – %s)",
+            len(all_results), hospital.id, date_from, date_to,
+        )
+        return all_results
 
 
 __all__ = ['PaymentService']

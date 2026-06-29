@@ -1,12 +1,14 @@
 from pydantic import BaseModel
 from uuid import UUID
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 from app.modules.patients.models import WardType, PatientType
 
 
 class AdmissionPatientCreate(BaseModel):
+    """Request schema for creating an admission patient."""
+
     email: str
     password: str
     full_name: str
@@ -18,6 +20,8 @@ class AdmissionPatientCreate(BaseModel):
 
 
 class AdmissionPatientUpdate(BaseModel):
+    """Request schema for updating an admission patient."""
+
     full_name: Optional[str] = None
     phone: Optional[str] = None
     ward: Optional[WardType] = None
@@ -25,6 +29,8 @@ class AdmissionPatientUpdate(BaseModel):
 
 
 class AdmissionPatientResponse(BaseModel):
+    """Response schema for a single admission patient."""
+
     id: UUID
     full_name: str
     phone: str
@@ -43,50 +49,33 @@ class AdmissionPatientResponse(BaseModel):
         from_attributes = True
 
 
-class CreatedInvoice(BaseModel):
-    id: UUID
-    invoice_number: str
-    amount: str
-    status: str
-    description: str
-    due_date: Optional[date]
-    virtual_account_number: Optional[str]
-    virtual_account_name: Optional[str]
+class VirtualAccountInfo(BaseModel):
+    """Virtual account details returned after patient creation."""
+
+    account_number: Optional[str]
+    account_name: Optional[str]
     bank_name: Optional[str]
 
 
 class AdmissionPatientCreateResponse(BaseModel):
+    """Response schema returned when creating a new admission patient."""
+
     patient: AdmissionPatientResponse
-    invoice: CreatedInvoice
+    virtual_account: VirtualAccountInfo
 
 
 class AdmissionPatientListResponse(BaseModel):
+    """Paginated list of admission patients."""
+
     items: list[AdmissionPatientResponse]
     total: int
     page: int
     limit: int
 
 
-class InvoiceItem(BaseModel):
-    id: UUID
-    invoice_number: str
-    amount: str
-    status: str
-    due_date: Optional[date]
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-class InvoiceListResponse(BaseModel):
-    items: list[InvoiceItem]
-    total: int
-    page: int
-    limit: int
-
-
 class TransactionHistoryItem(BaseModel):
+    """Summary of a transaction for patient history views."""
+
     id: UUID
     amount: str
     currency: str
@@ -99,6 +88,8 @@ class TransactionHistoryItem(BaseModel):
 
 
 class TransactionHistoryResponse(BaseModel):
+    """Paginated list of a patient's transactions."""
+
     items: list[TransactionHistoryItem]
     total: int
     page: int
@@ -106,6 +97,8 @@ class TransactionHistoryResponse(BaseModel):
 
 
 class WalkInPatientCreate(BaseModel):
+    """Request schema for creating a walk-in patient."""
+
     full_name: str
     phone: str
     patient_location: str
@@ -114,6 +107,8 @@ class WalkInPatientCreate(BaseModel):
 
 
 class WalkInPatientResponse(BaseModel):
+    """Response schema for a single walk-in patient."""
+
     id: UUID
     full_name: str
     phone: str
@@ -133,6 +128,8 @@ class WalkInPatientResponse(BaseModel):
 
 
 class WalkInPatientListResponse(BaseModel):
+    """Paginated list of walk-in patients."""
+
     items: list[WalkInPatientResponse]
     total: int
     page: int
@@ -140,8 +137,9 @@ class WalkInPatientListResponse(BaseModel):
 
 
 __all__ = [
-    'AdmissionPatientCreate', 'AdmissionPatientUpdate', 'AdmissionPatientResponse', 'AdmissionPatientCreateResponse',
-    'AdmissionPatientListResponse', 'CreatedInvoice',
-    'InvoiceItem', 'InvoiceListResponse', 'TransactionHistoryItem', 'TransactionHistoryResponse',
+    'AdmissionPatientCreate', 'AdmissionPatientUpdate',
+    'AdmissionPatientResponse', 'AdmissionPatientCreateResponse',
+    'AdmissionPatientListResponse', 'VirtualAccountInfo',
+    'TransactionHistoryItem', 'TransactionHistoryResponse',
     'WalkInPatientCreate', 'WalkInPatientResponse', 'WalkInPatientListResponse',
 ]

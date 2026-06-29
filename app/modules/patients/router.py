@@ -11,7 +11,6 @@ from app.modules.patients.schemas import (
     AdmissionPatientCreateResponse,
     AdmissionPatientListResponse,
     TransactionHistoryResponse,
-    InvoiceListResponse,
     WalkInPatientCreate,
     WalkInPatientResponse,
     WalkInPatientListResponse,
@@ -24,11 +23,13 @@ walkin_service = WalkInPatientService()
 auth_service = AuthService()
 rbac = RBAC()
 
+
 @router.post("", response_model=AdmissionPatientCreateResponse, status_code=201)
 async def create_patient(
     data: AdmissionPatientCreate,
-    current_user: User = Depends(auth_service.get_current_user)
+    current_user: User = Depends(auth_service.get_current_user),
 ):
+    """Create an admission patient with a Nomba virtual account."""
     return await patient_service.create(current_user.hospital, data)
 
 
@@ -38,6 +39,7 @@ async def list_patients(
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(auth_service.get_current_user),
 ):
+    """List admission patients for the current hospital."""
     return await patient_service.list_patients(current_user.hospital, page, limit)
 
 
@@ -46,6 +48,7 @@ async def get_patient(
     patient_id: UUID,
     current_user: User = Depends(auth_service.get_current_user),
 ):
+    """Get a single admission patient by ID."""
     return await patient_service.get_patient(current_user.hospital, patient_id)
 
 
@@ -55,6 +58,7 @@ async def update_patient(
     data: AdmissionPatientUpdate,
     hospital: Hospital = Depends(rbac.require_hospital_access),
 ):
+    """Update an admission patient's mutable fields."""
     patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.update_patient(patient, data)
 
@@ -64,6 +68,7 @@ async def delete_patient(
     patient_id: UUID,
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
+    """Delete an admission patient record."""
     await patient_service.delete_patient(hospital, patient_id)
 
 
@@ -72,6 +77,7 @@ async def suspend_patient(
     patient_id: UUID,
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
+    """Suspend the Nomba virtual account for an admission patient."""
     patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.suspend_patient(hospital, patient)
 
@@ -83,19 +89,9 @@ async def patient_transactions(
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(auth_service.get_current_user),
 ):
+    """List transactions for an admission patient with pagination."""
     patient = await patient_service.get_patient(current_user.hospital, patient_id)
     return await patient_service.get_transactions(patient, page, limit)
-
-
-@router.get("/{patient_id}/invoices", response_model=InvoiceListResponse)
-async def patient_invoices(
-    patient_id: UUID,
-    page: int = Query(1, ge=1),
-    limit: int = Query(20, ge=1, le=100),
-    hospital: Hospital = Depends(rbac.require_hospital_access),
-):
-    patient = await patient_service.get_patient(hospital, patient_id)
-    return await patient_service.get_invoices(patient, page, limit)
 
 
 @walkin_router.post("", response_model=WalkInPatientResponse, status_code=201)
@@ -103,6 +99,7 @@ async def create_walk_in(
     data: WalkInPatientCreate,
     hospital: Hospital = Depends(rbac.require_hospital_access),
 ):
+    """Create a walk-in patient with a Nomba virtual account."""
     return await walkin_service.create(hospital, data)
 
 
@@ -112,6 +109,7 @@ async def list_walk_ins(
     limit: int = Query(20, ge=1, le=100),
     hospital: Hospital = Depends(rbac.require_hospital_access),
 ):
+    """List walk-in patients for the current hospital."""
     return await walkin_service.list(hospital, page, limit)
 
 
@@ -120,6 +118,7 @@ async def get_walk_in(
     patient_id: UUID,
     hospital: Hospital = Depends(rbac.require_hospital_access),
 ):
+    """Get a single walk-in patient by ID."""
     return await walkin_service.get(hospital, patient_id)
 
 
@@ -128,4 +127,5 @@ async def delete_walk_in(
     patient_id: UUID,
     hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
+    """Delete a walk-in patient record."""
     await walkin_service.delete(hospital, patient_id)

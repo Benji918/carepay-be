@@ -2,15 +2,6 @@ from tortoise import fields, models
 import enum
 
 
-class InvoiceStatus(str, enum.Enum):
-    DRAFT = "draft"
-    PENDING = "pending"
-    PAID = "paid"
-    PARTIALLY_PAID = "partially_paid"
-    OVERDUE = "overdue"
-    CANCELLED = "cancelled"
-
-
 class TransactionStatus(str, enum.Enum):
     PENDING = "pending"
     SUCCESS = "success"
@@ -19,29 +10,23 @@ class TransactionStatus(str, enum.Enum):
     RECONCILED = "reconciled"
 
 
-class Invoice(models.Model):
-    id = fields.UUIDField(pk=True)
-    hospital = fields.ForeignKeyField("models.Hospital", related_name="invoices", on_delete=fields.RESTRICT)
-    patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="invoices", on_delete=fields.RESTRICT)
-    invoice_number = fields.CharField(max_length=100, unique=True)
-    description = fields.TextField()
-    amount = fields.DecimalField(max_digits=12, decimal_places=2)
-    amount_paid = fields.DecimalField(max_digits=12, decimal_places=2, default=0)
-    status = fields.CharEnumField(InvoiceStatus, default=InvoiceStatus.PENDING)
-    due_date = fields.DateField(null=True)
-    paid_at = fields.DatetimeField(null=True)
-    created_at = fields.DatetimeField(auto_now_add=True)
-    updated_at = fields.DatetimeField(auto_now=True)
-
-    class Meta:
-        table = "invoices"
+class ResolutionStatus(str, enum.Enum):
+    PENDING = "pending"
+    RESOLVED = "resolved"
+    ESCALATED = "escalated"
 
 
 class Transaction(models.Model):
+    """Represents a payment transaction initiated via Nomba.
+
+    A transaction is created either by a webhook notification (fast path) or
+    by the reconciliation engine (catch-up path) and tracks the lifecycle of a
+    payment from the patient to the hospital.
+    """
+
     id = fields.UUIDField(pk=True)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="transactions", on_delete=fields.RESTRICT)
     patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
-    invoice = fields.ForeignKeyField("models.Invoice", related_name="transactions", on_delete=fields.SET_NULL, null=True)
 
     nomba_transaction_id = fields.CharField(max_length=255, null=True, unique=True)
     nomba_session_id = fields.CharField(max_length=255, null=True)
@@ -55,7 +40,6 @@ class Transaction(models.Model):
     status = fields.CharEnumField(TransactionStatus, default=TransactionStatus.PENDING)
 
     source = fields.CharField(max_length=20, default="webhook")
-    webhook_event_id = fields.CharField(max_length=255, null=True, unique=True)
 
     reconciled_at = fields.DatetimeField(null=True)
     reconciliation_note = fields.TextField(null=True)
@@ -67,17 +51,30 @@ class Transaction(models.Model):
         table = "transactions"
 
 
-class WebhookEvent(models.Model):
+class ReconciliationIssue(models.Model):
+    """Records a status mismatch discovered during reconciliation.
+
+    When the reconciliation engine finds that our internal transaction status
+    disagrees with the Nomba source of truth, it creates an issue for manual
+    or automated investigation rather than blindly overwriting the record.
+    """
+
     id = fields.UUIDField(pk=True)
-    event_id = fields.CharField(max_length=255, unique=True)
-    event_type = fields.CharField(max_length=100)
-    payload = fields.JSONField()
-    processed = fields.BooleanField(default=False)
-    processing_error = fields.TextField(null=True)
+    transaction = fields.ForeignKeyField("models.Transaction", related_name="reconciliation_issues")
+    internal_status = fields.CharEnumField(TransactionStatus)
+    nomba_status = fields.CharField(max_length=50)
+    resolution_status = fields.CharEnumField(ResolutionStatus, default=ResolutionStatus.PENDING)
+    notes = fields.TextField(null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
 
     class Meta:
-        table = "webhook_events"
+        table = "reconciliation_issues"
 
 
-__all__ = ['Invoice', 'Transaction', 'WebhookEvent', 'InvoiceStatus', 'TransactionStatus']
+__all__ = [
+    'Transaction',
+    'ReconciliationIssue',
+    'TransactionStatus',
+    'ResolutionStatus',
+]
