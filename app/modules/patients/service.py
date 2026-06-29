@@ -1,6 +1,7 @@
 import logging
 from uuid import UUID
 from fastapi import HTTPException, status
+from tortoise.transactions import in_transaction
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
 from app.modules.hospitals.models import Hospital
@@ -18,28 +19,37 @@ payment_service = PaymentService()
 class PatientService:
     """Business logic for managing admission patients."""
 
-    async def create(self, hospital: Hospital, data: AdmissionPatientCreate) -> dict:
+    async def create(self, user: User, data: AdmissionPatientCreate) -> dict:
         """Create an admission patient and provision a Nomba virtual account.
 
         Returns the patient profile together with the virtual account details
         the patient can use to make payment.  No invoice is created; payment
         tracking is done entirely through the transaction model.
         """
-        patient = await AdmissionPatient.create(
-            user=hospital.user,
-            hospital=hospital,
-            full_name=data.full_name,
-            phone=data.phone,
-            his_number=data.his_number,
-            ward=data.ward,
-            patient_type=data.patient_type,
-        )
-        try:
-            await payment_service.create_virtual_account(hospital, patient, amount=data.amount)
-        except Exception as e:
-            logger.error("Virtual account creation failed for patient %s: %s", patient.id, e)
-            patient.nomba_account_status = "failed"
-            await patient.save(update_fields=["nomba_account_status"])
+        hospital = await user.hospital
+
+        async with in_transaction() as conn:
+            patient = await AdmissionPatient.create(
+                user=user,
+                hospital=hospital,
+                full_name=data.full_name,
+                phone=data.phone,
+                his_number=data.his_number,
+                ward=data.ward,
+                patient_type=data.patient_type,
+                using_db=conn,
+            )
+
+            try:
+                await payment_service.create_virtual_account(hospital, patient, amount=data.amount)
+            except Exception as e:
+                logger.error(
+                    "Virtual account creation failed for patient %s: %s", patient.id, e,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Failed to create virtual account: {e}",
+                )
 
         return {
             "patient": patient,
@@ -47,6 +57,7 @@ class PatientService:
                 "account_number": patient.nomba_bank_account_number,
                 "account_name": patient.nomba_bank_account_name,
                 "bank_name": patient.nomba_bank_name,
+                "amount": data.amount,
             },
         }
 
@@ -102,20 +113,28 @@ class WalkInPatientService:
 
     async def create(self, hospital: Hospital, data) -> WalkInPatient:
         """Create a walk-in patient and provision a Nomba virtual account."""
-        walk_in = await WalkInPatient.create(
-            hospital=hospital,
-            full_name=data.full_name,
-            phone=data.phone,
-            patient_location=data.patient_location,
-            amount=data.amount,
-            payer_name=data.payer_name,
-        )
-        try:
-            await payment_service.create_walk_in_virtual_account(hospital, walk_in)
-        except Exception as e:
-            logger.error("Virtual account creation failed for walk-in %s: %s", walk_in.id, e)
-            walk_in.nomba_account_status = "failed"
-            await walk_in.save(update_fields=["nomba_account_status"])
+        async with in_transaction() as conn:
+            walk_in = await WalkInPatient.create(
+                hospital=hospital,
+                full_name=data.full_name,
+                phone=data.phone,
+                patient_location=data.patient_location,
+                amount=data.amount,
+                payer_name=data.payer_name,
+                using_db=conn,
+            )
+
+            try:
+                await payment_service.create_walk_in_virtual_account(hospital, walk_in)
+            except Exception as e:
+                logger.error(
+                    "Virtual account creation failed for walk-in %s: %s", walk_in.id, e,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Failed to create virtual account: {e}",
+                )
+
         return walk_in
 
     async def list(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:

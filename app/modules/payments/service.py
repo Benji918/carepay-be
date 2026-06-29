@@ -41,7 +41,7 @@ class PaymentService:
             "expectedAmount": amount
         }
 
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.post(
                 f"{NOMBA_BASE_URL}/v1/accounts/virtual/{subAccountId}",
                 headers={

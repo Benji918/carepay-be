@@ -30,7 +30,7 @@ async def create_patient(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Create an admission patient with a Nomba virtual account."""
-    return await patient_service.create(current_user.hospital, data)
+    return await patient_service.create(current_user, data)
 
 
 @router.get("", response_model=AdmissionPatientListResponse)

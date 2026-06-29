@@ -1,20 +1,49 @@
+from pydantic import field_validator
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 from app.modules.patients.models import WardType, PatientType
+import re
 
 
 class AdmissionPatientCreate(BaseModel):
     """Request schema for creating an admission patient."""
-    password: str
     full_name: str
     phone: str
     ward: WardType
     patient_type: PatientType
     his_number: Optional[str] = None
     amount: Decimal
+    
+    @field_validator("full_name")
+    @classmethod
+    def name_must_be_letters_only(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z]+(?:\s[A-Za-z]+)*", value):
+            raise ValueError("Must contain only letters and spaces (no numbers or special characters)!")
+        return value
+    
+    @field_validator("phone")
+    @classmethod
+    def phone_must_be_nigerian(cls, value: str) -> str:
+        if not value.startswith("+"):
+            raise ValueError("Phone number must include a country code (e.g., +234...)")
+        if not value.startswith("+234"):
+            raise ValueError("Phone number must be Nigerian (+234)")
+        stripped = value.lstrip("+")
+        if not stripped.isdigit():
+            raise ValueError("Phone number must contain only digits after +")
+        if len(stripped) < 10 or len(stripped) > 15:
+            raise ValueError("Phone number must be 10-15 digits")
+        return value
+    
+    @field_validator('amount')
+    @classmethod
+    def amount_must_be_positive(cls, value: Decimal) -> Decimal:
+        if value <= 0:
+            raise ValueError("Amount must be greater than 0")
+        return value
 
 
 class AdmissionPatientUpdate(BaseModel):
@@ -53,6 +82,8 @@ class VirtualAccountInfo(BaseModel):
     account_number: Optional[str]
     account_name: Optional[str]
     bank_name: Optional[str]
+    amount: Optional[Decimal]
+    
 
 
 class AdmissionPatientCreateResponse(BaseModel):
