@@ -8,8 +8,6 @@ from app.modules.patients.models import WardType, PatientType
 
 class AdmissionPatientCreate(BaseModel):
     """Request schema for creating an admission patient."""
-
-    email: str
     password: str
     full_name: str
     phone: str

@@ -9,7 +9,7 @@ class User(models.Model):
     role = fields.CharField(max_length=20)
     phone_number = fields.CharField(max_length=20, unique=True, null=True)
     is_active = fields.BooleanField(default=True)
-    is_verified = fields.BooleanField(default=False)
+    # is_verified = fields.BooleanField(default=False)
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
 

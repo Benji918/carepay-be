@@ -14,7 +14,7 @@ NOMBA_TOKEN_URL = f"{NOMBA_BASE_URL}/v1/auth/token/issue"
 NOMBA_REFRESH_URL = f"{NOMBA_BASE_URL}/v1/auth/token/refresh"
 NOMBA_REVOKE_URL = f"{NOMBA_BASE_URL}/v1/auth/token/revoke"
 NOMBA_PARENT_ACCOUNT_URL = f"{NOMBA_BASE_URL}/v1/accounts/parent"
-ACCESS_TOKEN_TTL = 3600
+ACCESS_TOKEN_TTL = 1800  # 30 minutes
 
 
 class NombaAuthService:

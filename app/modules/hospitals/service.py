@@ -99,6 +99,7 @@ class HospitalService:
         hospital.nomba_account_id = data.nomba_account_id
         hospital.nomba_sub_account_id = data.nomba_sub_account_id
         hospital.nomba_onboarded = True
+        hospital.is_verified = True
         await hospital.save(update_fields=["nomba_account_id", "nomba_sub_account_id", "nomba_onboarded", "updated_at"])
         return hospital
 
