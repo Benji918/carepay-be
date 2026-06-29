@@ -31,14 +31,14 @@ class PaymentService:
         """Create a Nomba virtual account linked to an admission patient."""
         access_token = await nomba_auth.get_access_token(hospital)
         account_ref = f"admission_{hospital.id}_{patient.id}"
-        account_name = f"{patient.first_name} {patient.last_name}"
+        account_name = patient.full_name
         subAccountId = hospital.nomba_sub_account_id
 
         body = {
             "accountRef": account_ref,
             "accountName": account_name,
             "currency": "NGN",
-            "expectedAmount": amount
+            "expectedAmount": float(amount)
         }
 
         async with httpx.AsyncClient(timeout=20.0) as client:
