@@ -46,7 +46,7 @@ async def nomba_webhook(request: Request, x_nomba_signature: str = Header(None))
     payload = await request.json()
     event_type = payload.get("event") or payload.get("eventType", "")
 
-    if event_type in ("COLLECTION.CREDIT", "VIRTUAL_ACCOUNT.CREDIT"):
+    if event_type in ("payment_success", "VIRTUAL_ACCOUNT.CREDIT"):
         await handle_inbound_payment(payload)
     else:
         logger.info("Unhandled webhook event type: %s", event_type)
