@@ -22,9 +22,8 @@ from fastapi.exceptions import RequestValidationError
 import logging
 import time
 
-settings = Settings()
 logger = logging.getLogger(__name__)
-
+settings = Settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -139,7 +138,46 @@ async def handle_unexpected_error(_: Request, exc: Exception):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    """Health check that verifies core service connectivity.
+
+    Returns ``200`` with ``"status": "ok"`` when everything is healthy, or
+    ``200`` with ``"status": "degraded"`` plus per-service error details when
+    a dependency is unreachable.  Vault is only checked in non-dev environments.
+    """
+    from tortoise import Tortoise
+    from app.core.vault import VaultService
+
+    result = {"status": "ok"}
+
+    # -- Database -----------------------------------------------------------
+    try:
+        conn = Tortoise.get_connection("default")
+        await conn.execute_query("SELECT 1")
+        result["database"] = "connected"
+    except Exception as e:
+        result["database"] = f"unreachable: {e}"
+        result["status"] = "degraded"
+
+    # -- Vault & Vault Agent (only outside dev) -----------------------------
+    if settings.APP_ENV == "dev":
+        result["vault"] = "skipped (dev)"
+        result["vault_agent"] = "skipped (dev)"
+    else:
+        try:
+            vault = VaultService()
+            if vault.client and vault.client.is_authenticated():
+                result["vault"] = "connected"
+                result["vault_agent"] = "connected"
+            else:
+                result["vault"] = "not_authenticated"
+                result["vault_agent"] = "not_authenticated"
+                result["status"] = "degraded"
+        except Exception as e:
+            result["vault"] = f"unreachable: {e}"
+            result["vault_agent"] = f"unreachable: {e}"
+            result["status"] = "degraded"
+
+    return result
 
 
 @app.get("/")
