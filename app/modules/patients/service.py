@@ -170,8 +170,12 @@ class PatientService:
 class WalkInPatientService:
     """Business logic for managing walk-in patients."""
 
-    async def create(self, hospital: Hospital, data) -> WalkInPatient:
-        """Create a walk-in patient and provision a Nomba virtual account."""
+    async def create(self, hospital: Hospital, data) -> dict:
+        """Create a walk-in patient and provision a Nomba virtual account.
+
+        Returns the patient profile together with the virtual account details
+        the patient can use to make payment.
+        """
         async with in_transaction() as conn:
             walk_in = await WalkInPatient.create(
                 hospital=hospital,
@@ -194,7 +198,16 @@ class WalkInPatientService:
                     detail=f"Failed to create virtual account: {e}",
                 )
 
-        return walk_in
+        return {
+            "patient": walk_in,
+            "virtual_account": {
+                "account_number": walk_in.nomba_bank_account_number,
+                "account_name": walk_in.nomba_bank_account_name,
+                "bank_name": walk_in.nomba_bank_name,
+                "amount": walk_in.amount,
+                "expires_at": walk_in.nomba_account_expires_at,
+            },
+        }
 
     async def list(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
         """List walk-in patients with pagination."""

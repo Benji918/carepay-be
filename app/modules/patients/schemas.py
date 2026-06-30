@@ -83,6 +83,7 @@ class VirtualAccountInfo(BaseModel):
     account_name: Optional[str]
     bank_name: Optional[str]
     amount: Optional[Decimal]
+    expires_at: Optional[datetime]
     
 
 
@@ -148,12 +149,20 @@ class WalkInPatientResponse(BaseModel):
     nomba_bank_account_name: Optional[str]
     nomba_bank_name: Optional[str]
     nomba_account_status: str
+    nomba_account_expires_at: Optional[datetime]
     paid: bool
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class WalkInPatientCreateResponse(BaseModel):
+    """Response schema returned when creating a new walk-in patient."""
+
+    patient: WalkInPatientResponse
+    virtual_account: VirtualAccountInfo
 
 
 class WalkInPatientListResponse(BaseModel):
@@ -170,5 +179,5 @@ __all__ = [
     'AdmissionPatientResponse', 'AdmissionPatientCreateResponse',
     'AdmissionPatientListResponse', 'VirtualAccountInfo',
     'TransactionHistoryItem', 'TransactionHistoryResponse',
-    'WalkInPatientCreate', 'WalkInPatientResponse', 'WalkInPatientListResponse',
+    'WalkInPatientCreate', 'WalkInPatientCreateResponse', 'WalkInPatientResponse', 'WalkInPatientListResponse',
 ]

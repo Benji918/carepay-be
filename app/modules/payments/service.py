@@ -99,6 +99,7 @@ class PaymentService:
         walk_in.nomba_bank_name = data["bankName"]
         walk_in.nomba_account_holder_id = data["accountHolderId"]
         walk_in.nomba_account_status = "active"
+        walk_in.nomba_account_expires_at = expiry
         await walk_in.save()
 
         return data

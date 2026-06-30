@@ -12,6 +12,7 @@ from app.modules.patients.schemas import (
     AdmissionPatientListResponse,
     TransactionHistoryResponse,
     WalkInPatientCreate,
+    WalkInPatientCreateResponse,
     WalkInPatientResponse,
     WalkInPatientListResponse,
 )
@@ -97,7 +98,7 @@ async def patient_transactions(
     return await patient_service.get_transactions(patient, page, limit)
 
 
-@walkin_router.post("", response_model=WalkInPatientResponse, status_code=201)
+@walkin_router.post("", response_model=WalkInPatientCreateResponse, status_code=201)
 async def create_walk_in(
     data: WalkInPatientCreate,
     current_user: User = Depends(auth_service.get_current_user),

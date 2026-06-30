@@ -54,6 +54,7 @@ class WalkInPatient(models.Model):
     nomba_account_holder_id = fields.CharField(max_length=255, null=True)
     nomba_account_status = fields.CharField(max_length=20, default="pending")
 
+    nomba_account_expires_at = fields.DatetimeField(null=True)
     paid = fields.BooleanField(default=False)
     paid_at = fields.DatetimeField(null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
