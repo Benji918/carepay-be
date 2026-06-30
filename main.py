@@ -8,6 +8,7 @@ from app.modules.patients.router import router as patients_router, walkin_router
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.webhook import router as webhook_router
 from app.modules.team_members.router import router as team_router
+from app.modules.dashboard.router import router as dashboard_router
 from slowapi.errors import RateLimitExceeded
 from starlette.middleware.sessions import SessionMiddleware
 from slowapi.middleware import SlowAPIMiddleware
@@ -46,6 +47,7 @@ app.include_router(walkin_router)
 app.include_router(payments_router)
 app.include_router(webhook_router)
 app.include_router(team_router)
+app.include_router(dashboard_router)
 
 @app.middleware("http")
 async def add_response_time_header(request: Request, call_next):
