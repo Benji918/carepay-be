@@ -54,8 +54,25 @@ def transaction_to_dict(txn: Transaction) -> dict:
     }
 
 
+class WebhookResponse(BaseModel):
+    """Response returned after processing a Nomba webhook."""
+
+    status: str
+    event_type: Optional[str] = None
+    transaction_id: Optional[str] = None
+    amount: Optional[str] = None
+    currency: Optional[str] = None
+    narration: Optional[str] = None
+    sender_account_name: Optional[str] = None
+    sender_bank_name: Optional[str] = None
+    patient_id: Optional[str] = None
+    patient_name: Optional[str] = None
+    patient_type: Optional[str] = None
+
+
 __all__ = [
     'TransactionResponse',
     'TransactionListResponse',
     'transaction_to_dict',
+    'WebhookResponse',
 ]

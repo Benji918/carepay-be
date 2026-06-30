@@ -2,12 +2,14 @@ import hashlib
 import hmac
 import logging
 from datetime import datetime, timezone
+from decimal import Decimal
 from fastapi import APIRouter, Request, HTTPException, Header
 from tortoise.exceptions import DoesNotExist
 from tortoise.transactions import in_transaction
 from app.core.config import Settings
 from app.modules.payments.models import Transaction, TransactionStatus
 from app.modules.patients.models import AdmissionPatient, WalkInPatient
+from app.modules.payments.schemas import WebhookResponse
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,7 @@ def verify_webhook_signature(payload: bytes, signature: str) -> bool:
     return hmac.compare_digest(expected, signature)
 
 
-@router.post("/webhooks/nomba")
+@router.post("/webhooks/nomba", response_model=WebhookResponse)
 async def nomba_webhook(request: Request, x_nomba_signature: str = Header(None)):
     """Receive and process an incoming Nomba webhook notification.
 
@@ -46,66 +48,82 @@ async def nomba_webhook(request: Request, x_nomba_signature: str = Header(None))
     payload = await request.json()
     event_type = payload.get("event") or payload.get("eventType", "")
 
+    result = {"status": "success", "event_type": event_type}
+
     if event_type in ("payment_success", "VIRTUAL_ACCOUNT.CREDIT"):
-        await handle_inbound_payment(payload)
+        payment_data = await handle_inbound_payment(payload)
+        if payment_data:
+            result.update(payment_data)
     else:
         logger.info("Unhandled webhook event type: %s", event_type)
 
-    return {"status": "success"}
+    return result
 
 
-async def handle_inbound_payment(payload: dict):
+async def handle_inbound_payment(payload: dict) -> dict | None:
     """Process an inbound credit notification from Nomba.
 
     Creates or reconciles a ``Transaction`` record using the Nomba
     transaction ID as the deduplication key and updates the related
     patient's payment status.
+
+    Returns processed data for the webhook response.
     """
     data = payload.get("data", {})
     account_ref = data.get("accountRef")
-    amount = data.get("amount")
+    amount = str(data.get("amount", ""))
     transaction_id = data.get("transactionId") or data.get("id")
     session_id = data.get("sessionId")
     sender_name = data.get("originatorAccountName") or data.get("senderName")
     sender_bank = data.get("originatorBankName") or data.get("senderBank")
     narration = data.get("narration", "")
+    currency = data.get("currency", "NGN")
 
     if not account_ref or not amount:
         logger.error("Webhook missing required fields: accountRef=%s, amount=%s", account_ref, amount)
-        return
+        return None
+
+    base = {
+        "transaction_id": transaction_id,
+        "amount": amount,
+        "currency": currency,
+        "narration": narration,
+        "sender_account_name": sender_name,
+        "sender_bank_name": sender_bank,
+    }
 
     if account_ref.startswith("walkin_"):
-        await _handle_walk_in_payment(
+        patient_result = await _handle_walk_in_payment(
             account_ref, transaction_id, session_id, amount,
-            sender_name, sender_bank, narration,
+            sender_name, sender_bank, narration, currency,
         )
-        return
+    else:
+        patient_result = await _handle_admission_payment(
+            account_ref, transaction_id, session_id, amount,
+            sender_name, sender_bank, narration, currency,
+        )
 
-    await _handle_admission_payment(
-        account_ref, transaction_id, session_id, amount,
-        sender_name, sender_bank, narration,
-    )
+    if patient_result:
+        base.update(patient_result)
+    return base
 
 
 async def _handle_walk_in_payment(
     account_ref: str,
     transaction_id: str,
     session_id: str | None,
-    amount: object,
+    amount: str,
     sender_name: str | None,
     sender_bank: str | None,
     narration: str,
-):
-    """Record a payment for a walk-in patient.
-
-    Uses a database transaction with ``select_for_update`` to prevent
-    duplicate processing when Nomba retries the webhook.
-    """
+    currency: str,
+) -> dict | None:
+    """Record a payment for a walk-in patient."""
     try:
         walk_in = await WalkInPatient.get(nomba_account_ref=account_ref).select_related("hospital")
     except DoesNotExist:
         logger.error("No walk-in patient found for accountRef: %s", account_ref)
-        return
+        return {"patient_type": "walk_in", "patient_id": None, "patient_name": None}
 
     async with in_transaction() as conn:
         transaction, created = await Transaction.get_or_create(
@@ -115,7 +133,7 @@ async def _handle_walk_in_payment(
                 "nomba_session_id": session_id,
                 "nomba_account_ref": account_ref,
                 "amount": amount,
-                "currency": "NGN",
+                "currency": currency,
                 "narration": narration,
                 "sender_account_name": sender_name,
                 "sender_bank_name": sender_bank,
@@ -131,26 +149,29 @@ async def _handle_walk_in_payment(
             await walk_in.save(update_fields=["paid", "paid_at", "updated_at"], using_db=conn)
             logger.info("Walk-in patient %s marked as paid", walk_in.id)
 
+    return {
+        "patient_type": "walk_in",
+        "patient_id": str(walk_in.id),
+        "patient_name": walk_in.full_name,
+    }
+
 
 async def _handle_admission_payment(
     account_ref: str,
     transaction_id: str,
     session_id: str | None,
-    amount: object,
+    amount: str,
     sender_name: str | None,
     sender_bank: str | None,
     narration: str,
-):
-    """Record a payment for an admission patient.
-
-    Uses a database transaction with ``select_for_update`` to prevent
-    duplicate processing when Nomba retries the webhook.
-    """
+    currency: str,
+) -> dict | None:
+    """Record a payment for an admission patient."""
     try:
         patient = await AdmissionPatient.get(nomba_account_ref=account_ref).select_related("hospital")
     except DoesNotExist:
         logger.error("No patient found for accountRef: %s", account_ref)
-        return
+        return {"patient_type": "admission", "patient_id": None, "patient_name": None}
 
     async with in_transaction() as conn:
         transaction, created = await Transaction.get_or_create(
@@ -161,7 +182,7 @@ async def _handle_admission_payment(
                 "nomba_session_id": session_id,
                 "nomba_account_ref": account_ref,
                 "amount": amount,
-                "currency": "NGN",
+                "currency": currency,
                 "narration": narration,
                 "sender_account_name": sender_name,
                 "sender_bank_name": sender_bank,
@@ -173,3 +194,9 @@ async def _handle_admission_payment(
 
         if not created:
             logger.info("Transaction %s already exists, skipping", transaction_id)
+
+    return {
+        "patient_type": "admission",
+        "patient_id": str(patient.id),
+        "patient_name": patient.full_name,
+    }
