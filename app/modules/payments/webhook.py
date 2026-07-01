@@ -81,8 +81,11 @@ async def nomba_webhook(
     event_type = payload.get("event_type") or payload.get("event") or payload.get("eventType", "")
 
     result = {"status": "success", "event_type": event_type}
+    logger.info("Received webhook event type: %s", event_type)
+    logger.info("Received webhook payload: %s", payload)
 
     if event_type in ("payment_success", "VIRTUAL_ACCOUNT.CREDIT"):
+        logger.info("Processing inbound payment")
         payment_data = await handle_inbound_payment(payload)
         if payment_data:
             result.update(payment_data)
