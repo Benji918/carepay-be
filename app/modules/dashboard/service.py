@@ -7,6 +7,7 @@ from app.modules.hospitals.models import Hospital
 from app.modules.patients.models import AdmissionPatient, WalkInPatient
 from app.modules.payments.models import Transaction, TransactionStatus
 from app.core.redis import get_redis
+from tortoise.functions import Sum
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,8 @@ class DashboardService:
             status=TransactionStatus.SUCCESS,
             created_at__gte=today_start,
         )
-        amount_today = await paid_today_qs.sum("amount") or Decimal("0.00")
+        result = await paid_today_qs.annotate(total=Sum("amount")).first()
+        amount_today = result.total if result else Decimal("0.00")
 
         result = {
             "total_successful_payments": total_successful,
@@ -98,7 +100,7 @@ class DashboardService:
             admission_items.append({
                 "patient_name": p.full_name,
                 "ward": p.ward,
-                "amount": str(txn.amount),
+                "amount": txn.amount,
                 "paid_at": txn.created_at,
                 "transaction_status": txn.status.value if hasattr(txn.status, "value") else txn.status,
                 "patient_type": "admission",
@@ -123,7 +125,7 @@ class DashboardService:
             walkin_items.append({
                 "patient_name": w.full_name,
                 "ward": w.patient_location,
-                "amount": str(w.amount),
+                "amount": w.amount,
                 "paid_at": w.paid_at or w.created_at,
                 "transaction_status": "success" if w.paid else "pending",
                 "patient_type": "walk_in",
