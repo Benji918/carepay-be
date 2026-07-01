@@ -42,8 +42,8 @@ class DashboardService:
             status=TransactionStatus.SUCCESS,
             created_at__gte=today_start,
         )
-        result = await paid_today_qs.annotate(total=Sum("amount")).first()
-        amount_today = result.total if result else Decimal("0.00")
+        rows = await paid_today_qs.annotate(total=Sum("amount")).values("total")
+        amount_today = rows[0]["total"].quantize(Decimal("0.01")) if rows else Decimal("0.00")
 
         result = {
             "total_successful_payments": total_successful,
@@ -78,9 +78,10 @@ class DashboardService:
             return json.loads(cached)
 
         offset = (page - 1) * limit
+        fetch_limit = offset + limit
 
         # --- admission transactions ---
-        admission_filters = {"hospital": hospital, "patient__isnull": False}
+        admission_filters = {"hospital": hospital,}
         if status:
             admission_filters["status"] = status
         if date_from:
@@ -92,51 +93,63 @@ class DashboardService:
         if his_number:
             admission_filters["patient__his_number"] = his_number
 
-        admission_txns = await Transaction.filter(**admission_filters).select_related("patient").order_by("-created_at")
+        admission_qs = Transaction.filter(**admission_filters).select_related("patient").order_by("-created_at")
+        admission_total = await admission_qs.count()
+        admission_txns = await admission_qs.limit(fetch_limit)
 
-        admission_items = []
-        for txn in admission_txns:
-            p = txn.patient
-            admission_items.append({
+        admission_items = [
+            {
                 "patient_name": p.full_name,
                 "ward": p.ward,
-                "amount": txn.amount,
+                "amount": str(txn.amount),
                 "paid_at": txn.created_at,
                 "transaction_status": txn.status.value if hasattr(txn.status, "value") else txn.status,
                 "patient_type": "admission",
                 "his_number": p.his_number,
-            })
+            }
+            for txn in admission_txns
+            if (p := txn.patient)
+        ]
 
         # --- walk-in patients (paid / unpaid) ---
-        walkin_filters = {"hospital": hospital}
-        if status == "success":
-            walkin_filters["paid"] = True
-        elif status == "pending":
-            walkin_filters["paid"] = False
-        if date_from:
-            walkin_filters["paid_at__gte"] = datetime.combine(date_from, datetime.min.time(), tzinfo=timezone.utc)
-        if date_to:
-            walkin_filters["paid_at__lte"] = datetime.combine(date_to, datetime.max.time(), tzinfo=timezone.utc)
+        # Skip walk-ins when filtering by fields that don't exist on WalkInPatient
+        skip_walkins = ward is not None or his_number is not None
+        if skip_walkins:
+            walkin_total = 0
+            walkin_items = []
+        else:
+            walkin_filters = {"hospital": hospital}
+            if status == "success":
+                walkin_filters["paid"] = True
+            elif status == "pending":
+                walkin_filters["paid"] = False
+            if date_from:
+                walkin_filters["paid_at__gte"] = datetime.combine(date_from, datetime.min.time(), tzinfo=timezone.utc)
+            if date_to:
+                walkin_filters["paid_at__lte"] = datetime.combine(date_to, datetime.max.time(), tzinfo=timezone.utc)
 
-        walkins = await WalkInPatient.filter(**walkin_filters).order_by("-paid_at", "-created_at")
+            walkin_qs = WalkInPatient.filter(**walkin_filters).order_by("-paid_at", "-created_at")
+            walkin_total = await walkin_qs.count()
+            walkins = await walkin_qs.limit(fetch_limit)
 
-        walkin_items = []
-        for w in walkins:
-            walkin_items.append({
-                "patient_name": w.full_name,
-                "ward": w.patient_location,
-                "amount": w.amount,
-                "paid_at": w.paid_at or w.created_at,
-                "transaction_status": "success" if w.paid else "pending",
-                "patient_type": "walk_in",
-                "his_number": None,
-            })
+            walkin_items = [
+                {
+                    "patient_name": w.full_name,
+                    "ward": w.patient_location,
+                    "amount": str(w.amount),
+                    "paid_at": w.paid_at or w.created_at,
+                    "transaction_status": "success" if w.paid else "pending",
+                    "patient_type": "walk_in",
+                    "his_number": None,
+                }
+                for w in walkins
+            ]
 
         # merge & sort by paid_at descending (None last)
         all_items = admission_items + walkin_items
         all_items.sort(key=lambda x: x["paid_at"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
-        total = len(all_items)
+        total = admission_total + walkin_total
         paged = all_items[offset:offset + limit]
 
         result = {
