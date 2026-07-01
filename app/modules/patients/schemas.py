@@ -83,7 +83,7 @@ class VirtualAccountInfo(BaseModel):
     account_name: Optional[str]
     bank_name: Optional[str]
     amount: Optional[Decimal]
-    expires_at: Optional[datetime]
+    # expires_at: Optional[datetime]
     
 
 
