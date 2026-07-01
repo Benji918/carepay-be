@@ -177,7 +177,7 @@ class PatientService:
 class WalkInPatientService:
     """Business logic for managing walk-in patients."""
 
-    async def create(self, hospital: Hospital, data) -> dict:
+    async def create(self, user: User, hospital: Hospital, data) -> dict:
         """Create a walk-in patient and provision a Nomba virtual account.
 
         Returns the patient profile together with the virtual account details
@@ -185,6 +185,7 @@ class WalkInPatientService:
         """
         async with in_transaction() as conn:
             walk_in = await WalkInPatient.create(
+                user=user,
                 hospital=hospital,
                 full_name=data.full_name,
                 phone=data.phone,

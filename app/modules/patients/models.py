@@ -17,8 +17,8 @@ class PatientType(StrEnum):
 
 class AdmissionPatient(models.Model):
     id = fields.UUIDField(pk=True)
-    user = fields.OneToOneField("models.User", related_name="patient", on_delete=fields.CASCADE)
-    hospital = fields.ForeignKeyField("models.Hospital", related_name="patients", on_delete=fields.RESTRICT)
+    user = fields.ForeignKeyField("models.User", related_name="admission_clerk", on_delete=fields.CASCADE)
+    hospital = fields.ForeignKeyField("models.Hospital", related_name="admission_patients", on_delete=fields.RESTRICT)
 
     full_name = fields.CharField(max_length=100)
     phone = fields.CharField(max_length=20)
@@ -42,6 +42,7 @@ class AdmissionPatient(models.Model):
 class WalkInPatient(models.Model):
     id = fields.UUIDField(pk=True)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="walk_in_patients", on_delete=fields.RESTRICT)
+    user = fields.ForeignKeyField("models.User", related_name="walk_in_clerk", on_delete=fields.CASCADE)
     full_name = fields.CharField(max_length=100)
     phone = fields.CharField(max_length=20)
     patient_location = fields.CharField(max_length=255)

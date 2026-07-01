@@ -105,7 +105,7 @@ async def create_walk_in(
 ):
     """Create a walk-in patient with a Nomba virtual account."""
     hospital = await current_user.hospital
-    return await walkin_service.create(hospital, data)
+    return await walkin_service.create(current_user, hospital, data)
 
 
 @walkin_router.get("", response_model=WalkInPatientListResponse)
