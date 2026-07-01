@@ -103,7 +103,7 @@ class PatientService:
             )
 
             try:
-                await payment_service.create_virtual_account(hospital, patient, amount=data.amount)
+                account = await payment_service.create_virtual_account(hospital, patient, amount=data.amount)
             except Exception as e:
                 logger.error(
                     "Virtual account creation failed for patient %s: %s", patient.id, e,
@@ -116,11 +116,11 @@ class PatientService:
         return {
             "patient": patient,
             "virtual_account": {
-                "account_number": patient.nomba_bank_account_number,
-                "account_name": patient.nomba_bank_account_name,
-                "bank_name": patient.nomba_bank_name,
-                "amount": data.amount,
-                "expires_at": None,
+                "account_number": account.get("bankAccountNumber"),
+                "account_name": account.get("bankAccountName"),
+                "bank_name": account.get("bankName"),
+                "amount": account.get("expectedAmount"),
+                "expires_at": None
             },
         }
 
