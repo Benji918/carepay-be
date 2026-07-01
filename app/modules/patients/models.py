@@ -27,7 +27,7 @@ class AdmissionPatient(models.Model):
     his_number = fields.CharField(max_length=30, null=True)
     nomba_account_ref = fields.CharField(max_length=255, null=True, unique=True)
     nomba_bank_account_number = fields.CharField(max_length=20, null=True)
-    amount = fields.DecimalField(max_digits=12, decimal_places=2)
+    amount = fields.DecimalField(max_digits=12, decimal_places=2, null=True)
     nomba_bank_account_name = fields.CharField(max_length=255, null=True)
     nomba_bank_name = fields.CharField(max_length=255, null=True)
     nomba_account_holder_id = fields.CharField(max_length=255, null=True)
