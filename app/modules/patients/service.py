@@ -119,7 +119,7 @@ class PatientService:
                 "account_number": account.get("bankAccountNumber"),
                 "account_name": account.get("bankAccountName"),
                 "bank_name": account.get("bankName"),
-                "amount": account.get("expectedAmount"),
+                "amount": patient.amount,
                 "expires_at": None
             },
         }
