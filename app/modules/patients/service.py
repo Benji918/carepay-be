@@ -30,8 +30,13 @@ class PatientService:
         """
         hospital = await user.hospital
 
-        # -- Check whether this user already has a patient record ------------
-        existing = await AdmissionPatient.get_or_none(user=user, hospital=hospital)
+        # -- Check whether a patient with these details already exists --------
+        existing = await AdmissionPatient.get_or_none(
+            hospital=hospital,
+            full_name=data.full_name,
+            phone=data.phone,
+            his_number=data.his_number,
+        )
 
         if existing:
             if existing.nomba_account_ref:
@@ -82,6 +87,7 @@ class PatientService:
                     "account_name": existing.nomba_bank_account_name,
                     "bank_name": existing.nomba_bank_name,
                     "amount": data.amount,
+                    "expires_at": None,
                 },
             }
 
@@ -117,6 +123,7 @@ class PatientService:
                 "account_name": patient.nomba_bank_account_name,
                 "bank_name": patient.nomba_bank_name,
                 "amount": data.amount,
+                "expires_at": None,
             },
         }
 
