@@ -51,11 +51,8 @@ class PatientService:
                     existing.nomba_bank_name = account.get("bankName")
                     existing.nomba_account_holder_id = account.get("accountHolderId")
                     existing.nomba_account_status = "active"
-                    # await existing.save(update_fields=[
-                    #     "nomba_bank_account_number", "nomba_bank_account_name",
-                    #     "nomba_bank_name", "nomba_account_holder_id",
-                    #     "nomba_account_status", "updated_at",
-                    # ])
+                    existing.amount = account.get("amount")
+                 
                 except Exception as e:
                     logger.error(
                         "Failed to fetch existing virtual account for patient %s: %s",
@@ -86,7 +83,7 @@ class PatientService:
                     "account_number": existing.nomba_bank_account_number,
                     "account_name": existing.nomba_bank_account_name,
                     "bank_name": existing.nomba_bank_name,
-                    "amount": data.amount,
+                    "amount": existing.amount,
                     "expires_at": None,
                 },
             }

@@ -1,5 +1,7 @@
 import hashlib
 import hmac
+import json
+import base64
 import logging
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -17,21 +19,52 @@ router = APIRouter()
 settings = Settings()
 
 
-def verify_webhook_signature(payload: bytes, signature: str) -> bool:
+def verify_webhook_signature(payload: dict, signature: str, timestamp: str) -> bool:
     """Verify that the webhook payload was signed by Nomba.
 
-    Uses HMAC-SHA512 with the configured webhook secret.
+    Nomba builds a colon-separated string from specific fields in the JSON
+    payload and signs it with HMAC-SHA256, Base64-encoded, using the webhook
+    secret key.  The ``nomba-timestamp`` header is appended as the final field.
     """
-    expected = hmac.new(
-        settings.NOMBA_WEBHOOK_SECRET.encode(),
-        payload,
-        hashlib.sha512,
-    ).hexdigest()
+    data = payload.get("data", {})
+    merchant = data.get("merchant", {})
+    transaction = data.get("transaction", {})
+
+    event_type = payload.get("event_type", "")
+    request_id = payload.get("requestId", "")
+    user_id = merchant.get("userId", "")
+    wallet_id = merchant.get("walletId", "")
+    transaction_id = transaction.get("transactionId", "")
+    transaction_type = transaction.get("type", "")
+    transaction_time = transaction.get("time", "")
+    transaction_response_code = transaction.get("responseCode", "")
+
+    if transaction_response_code == "null":
+        transaction_response_code = ""
+
+    hashing_payload = (
+        f"{event_type}:{request_id}:{user_id}:{wallet_id}:"
+        f"{transaction_id}:{transaction_type}:{transaction_time}:"
+        f"{transaction_response_code}:{timestamp}"
+    )
+
+    expected = base64.b64encode(
+        hmac.new(
+            settings.NOMBA_WEBHOOK_SECRET.encode(),
+            hashing_payload.encode(),
+            hashlib.sha256,
+        ).digest()
+    ).decode()
+
     return hmac.compare_digest(expected, signature)
 
 
 @router.post("/webhooks/nomba", response_model=WebhookResponse)
-async def nomba_webhook(request: Request, x_nomba_signature: str = Header(None)):
+async def nomba_webhook(
+    request: Request,
+    nomba_signature: str = Header(None),
+    nomba_timestamp: str = Header(None),
+):
     """Receive and process an incoming Nomba webhook notification.
 
     Signature verification comes first.  Duplicate detection is handled
@@ -39,13 +72,12 @@ async def nomba_webhook(request: Request, x_nomba_signature: str = Header(None))
     unique key, so concurrent webhook deliveries for the same transaction
     are safe.
     """
-    raw_body = await request.body()
+    payload = await request.json()
 
-    if not x_nomba_signature or not verify_webhook_signature(raw_body, x_nomba_signature):
+    if not nomba_signature or not nomba_timestamp or not verify_webhook_signature(payload, nomba_signature, nomba_timestamp):
         logger.warning("Invalid Nomba webhook signature received")
         raise HTTPException(status_code=401, detail="Invalid signature")
 
-    payload = await request.json()
     event_type = payload.get("event") or payload.get("eventType", "")
 
     result = {"status": "success", "event_type": event_type}

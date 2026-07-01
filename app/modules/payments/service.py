@@ -60,6 +60,7 @@ class PaymentService:
         patient.nomba_bank_name = data["bankName"]
         patient.nomba_account_holder_id = data["accountHolderId"]
         patient.nomba_account_status = "active"
+        patient.amount = data.get("expectedAmount", None)
         await patient.save()
 
         return data
