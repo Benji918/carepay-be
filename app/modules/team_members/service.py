@@ -171,7 +171,7 @@ class TeamMemberService:
         member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
-        if member.status != "accepted" or not member.user:
+        if member.status != TeamMemberStatus.ACCEPTED or not member.user:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Team member has not accepted the invitation yet")
         if member.role == TeamRole.ADMIN:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot reset password for an admin")
