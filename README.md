@@ -2,6 +2,12 @@
 
 Backend API for CarePay — a hospital cash-management system that provides virtual accounts for patients, Nomba payment integration, team management with RBAC, and automated reconciliation.
 
+## ERD diagram
+![ERD Diagram](./assets/images/carepay-ERDpng.png)
+
+## Architectural Diagram
+![Architectural Diagram](./assets/images/carepay-be-architectural-diagram.png)
+
 ## Tech Stack
 
 - **FastAPI** — async web framework
