@@ -1,3 +1,4 @@
+import asyncio
 import httpx
 import logging
 from app.core.config import Settings
@@ -14,6 +15,7 @@ NOMBA_TOKEN_URL = f"{NOMBA_BASE_URL}/v1/auth/token/issue"
 NOMBA_REFRESH_URL = f"{NOMBA_BASE_URL}/v1/auth/token/refresh"
 NOMBA_REVOKE_URL = f"{NOMBA_BASE_URL}/v1/auth/token/revoke"
 NOMBA_PARENT_ACCOUNT_URL = f"{NOMBA_BASE_URL}/v1/accounts/parent"
+NOMBA_SUB_ACCOUNT_URL = f"{NOMBA_BASE_URL}/v1/accounts/sub-account-details"
 ACCESS_TOKEN_TTL = 1800  # 30 minutes
 
 
@@ -88,7 +90,7 @@ class NombaAuthService:
 
     @staticmethod
     async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str) -> bool:
-        async with httpx.AsyncClient(timeout=7.0) as client:
+        async with httpx.AsyncClient(timeout=15.0) as client:
             token_resp = await client.post(
                 NOMBA_TOKEN_URL,
                 headers={"accountId": nomba_account_id, "Content-Type": "application/json"},
@@ -103,14 +105,16 @@ class NombaAuthService:
             token_data = token_resp.json()["data"]
             access_token = token_data["access_token"]
 
-            account_resp = await client.get(
-                NOMBA_PARENT_ACCOUNT_URL,
-                headers={
-                    "Authorization": f"Bearer {access_token}",
-                    "accountId": nomba_account_id,
-                },
+            headers = {
+                "Authorization": f"Bearer {access_token}",
+                "accountId": nomba_account_id,
+            }
+            parent_resp, sub_resp = await asyncio.gather(
+                client.get(NOMBA_PARENT_ACCOUNT_URL, headers=headers),
+                client.get(NOMBA_SUB_ACCOUNT_URL, headers=headers),
             )
-            return account_resp.status_code == 200
+            return parent_resp.status_code == 200 and sub_resp.status_code == 200
+
 
 
 __all__ = ['NombaAuthService']
