@@ -51,4 +51,18 @@ class Hospital(models.Model):
         table = "hospitals"
 
 
-__all__ = ['Hospital', 'HospitalType', 'HospitalState', 'RecordManagement']
+class Doctor(models.Model):
+    id = fields.UUIDField(pk=True)
+    hospital = fields.ForeignKeyField("models.Hospital", related_name="doctors", on_delete=fields.CASCADE)
+    name = fields.CharField(max_length=255)
+    email = fields.CharField(max_length=255, unique=True)
+    phone = fields.CharField(max_length=20)
+    is_verified = fields.BooleanField(default=False)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "doctors"
+
+
+__all__ = ['Hospital', 'HospitalType', 'HospitalState', 'RecordManagement', 'Doctor']

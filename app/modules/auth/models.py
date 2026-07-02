@@ -9,12 +9,20 @@ class User(models.Model):
     role = fields.CharField(max_length=20)
     phone_number = fields.CharField(max_length=20, unique=True, null=True)
     is_active = fields.BooleanField(default=True)
-    # is_verified = fields.BooleanField(default=False)
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
 
     class Meta:
         table = "users"
+
+
+# class BlacklistedToken(models.Model):
+#     token = fields.CharField(max_length=500, unique=True)
+#     blacklisted_at = fields.DatetimeField(auto_now_add=True)
+#     expires_at = fields.DatetimeField(null=True)
+
+#     class Meta:
+#         table = "blacklisted_tokens"
 
 
 __all__ = ['User']
