@@ -32,6 +32,9 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:8000",
         "http://47.77.205.240",
+        "https://carepay-be.duckdns.org",
+        "https://carepay-web.netlify.app",
+        
     ]
 
     SMTP_HOST: str = "smtp.gmail.com"

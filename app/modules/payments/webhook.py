@@ -72,7 +72,10 @@ async def nomba_webhook(
     unique key, so concurrent webhook deliveries for the same transaction
     are safe.
     """
-    payload = await request.json()
+    try:
+        payload = await request.json()
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid or empty JSON body/headers")
 
     if not nomba_signature or not nomba_timestamp or not verify_webhook_signature(payload, nomba_signature, nomba_timestamp):
         logger.warning("Invalid Nomba webhook signature received")
