@@ -31,6 +31,7 @@ class TeamMemberListResponse(BaseModel):
 
 class TeamMemberUpdate(BaseModel):
     ward: Optional[WardType] = None
+    role: Optional[str] = None
 
 
 class InviteAcceptResponse(BaseModel):

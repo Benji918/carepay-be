@@ -1,9 +1,9 @@
-from celery.bin.control import status
 from fastapi import APIRouter, Depends
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
-from app.modules.auth.schemas import UserLogin, TokenResponse, UserResponse, UserUpdate, RefreshRequest, PasswordResetRequest, PasswordResetResponse
+from app.modules.auth.schemas import UserLogin, TokenResponse, UserResponse, UserUpdate, RefreshRequest, PasswordResetRequest, PasswordResetResponse, LogoutRequest
 from app.modules.team_members.models import TeamMember
+from app.modules.hospitals.models import Hospital
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 auth_service = AuthService()
@@ -11,17 +11,34 @@ auth_service = AuthService()
 @router.post("/login", response_model=TokenResponse)
 async def login(data: UserLogin):
     user = await auth_service.login(data)
-    access_token = auth_service.create_access_token(str(user.id), user.role)
-    refresh_token, _ = auth_service.create_refresh_token(str(user.id))
+    access_token, _ = auth_service.create_access_token(str(user.id), user.role)
+    refresh_token, _ = auth_service.create_refresh_token(str(user.id), user.role)
+
     member = await TeamMember.get_or_none(user=user, status="accepted")
     requires_password_set = member is not None and not member.password_set
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token, requires_password_set=requires_password_set)
+    team_invite_accepted = member is not None
+
+    hospital = await Hospital.get_or_none(user=user)
+    nomba_onboarded = hospital.nomba_onboarded if hospital else False
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        requires_password_set=requires_password_set,
+        nomba_onboarded=nomba_onboarded,
+        team_invite_accepted=team_invite_accepted,
+    )
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(data: RefreshRequest):
     result = await auth_service.refresh_tokens(data.refresh_token)
     return TokenResponse(access_token=result["access_token"], refresh_token=result["refresh_token"])
+
+
+@router.post("/logout", status_code=204)
+async def logout(data: LogoutRequest):
+    await auth_service.logout(data.access_token, data.refresh_token)
 
 
 @router.post("/reset-password", response_model=PasswordResetResponse, status_code=200)

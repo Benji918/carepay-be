@@ -72,6 +72,13 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     requires_password_set: bool = False
+    nomba_onboarded: bool = False
+    team_invite_accepted: bool = False
+
+
+class LogoutRequest(BaseModel):
+    access_token: str
+    refresh_token: str
 
 
 class RefreshRequest(BaseModel):

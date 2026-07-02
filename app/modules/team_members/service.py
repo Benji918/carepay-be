@@ -131,8 +131,8 @@ class TeamMemberService:
         member.password_set = True
         await member.save(update_fields=["password_set", "updated_at"])
 
-        access_token = auth_service.create_access_token(str(user.id), user.role)
-        refresh_token, _ = auth_service.create_refresh_token(str(user.id))
+        access_token, _ = auth_service.create_access_token(str(user.id), user.role)
+        refresh_token, _ = auth_service.create_refresh_token(str(user.id), user.role)
 
         return {"member": member, "access_token": access_token, "refresh_token": refresh_token}
 
@@ -141,8 +141,14 @@ class TeamMemberService:
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
         if data.ward is not None:
+            if data.ward not in [ward.value for ward in WardType]:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid ward")
             member.ward = data.ward
-        await member.save(update_fields=["ward", "updated_at"])
+        if data.role is not None:
+            if data.role not in [role.value for role in TeamRole]:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role")
+            member.role = data.role
+        await member.save(update_fields=["ward", "role", "updated_at"])
         return member
 
     async def list_members(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:

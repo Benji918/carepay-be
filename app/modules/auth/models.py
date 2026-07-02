@@ -16,13 +16,13 @@ class User(models.Model):
         table = "users"
 
 
-# class BlacklistedToken(models.Model):
-#     token = fields.CharField(max_length=500, unique=True)
-#     blacklisted_at = fields.DatetimeField(auto_now_add=True)
-#     expires_at = fields.DatetimeField(null=True)
+class BlacklistedToken(models.Model):
+    token = fields.CharField(max_length=500, unique=True)
+    blacklisted_at = fields.DatetimeField(auto_now_add=True)
+    expires_at = fields.DatetimeField(null=True)
 
-#     class Meta:
-#         table = "blacklisted_tokens"
+    class Meta:
+        table = "blacklisted_tokens"
 
 
-__all__ = ['User']
+__all__ = ['User', 'BlacklistedToken']
