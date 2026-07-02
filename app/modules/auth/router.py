@@ -34,7 +34,7 @@ async def refresh(data: RefreshRequest):
 
 
 @router.post("/logout", status_code=204)
-async def logout(data: LogoutRequest):
+async def logout(data: LogoutRequest, current_user: User = Depends(auth_service.get_current_user),):
     await auth_service.logout(data.access_token, data.refresh_token)
 
 
