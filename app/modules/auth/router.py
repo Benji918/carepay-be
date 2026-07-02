@@ -2,8 +2,6 @@ from fastapi import APIRouter, Depends
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
 from app.modules.auth.schemas import UserLogin, TokenResponse, UserResponse, UserUpdate, RefreshRequest, PasswordResetRequest, PasswordResetResponse, LogoutRequest
-from app.modules.team_members.models import TeamMember
-from app.modules.hospitals.models import Hospital
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 auth_service = AuthService()
@@ -14,11 +12,10 @@ async def login(data: UserLogin):
     access_token, _ = auth_service.create_access_token(str(user.id), user.role)
     refresh_token, _ = auth_service.create_refresh_token(str(user.id), user.role)
 
-    member = await TeamMember.get_or_none(user=user, status="accepted")
+    member = next(iter(user.team_memberships), None) if user.team_memberships else None
+    hospital = user.hospital
     requires_password_set = member is not None and not member.password_set
     team_invite_accepted = member is not None
-
-    hospital = await Hospital.get_or_none(user=user)
     nomba_onboarded = hospital.nomba_onboarded if hospital else False
 
     return TokenResponse(

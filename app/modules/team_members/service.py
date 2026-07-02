@@ -1,3 +1,4 @@
+from app.modules.team_members.models import TeamMemberStatus
 from app.modules.patients.models import WardType
 import logging
 import secrets
@@ -39,7 +40,7 @@ class TeamMemberService:
                 hospital=hospital,
                 email=email,
                 role=TeamRole.CLERK,
-                status="pending",
+                status=TeamMemberStatus.PENDING,
                 ward=ward,
             )
         except IntegrityError:
@@ -74,7 +75,7 @@ class TeamMemberService:
         member = await TeamMember.get_or_none(id=UUID(data["team_member_id"]))
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
-        if member.status == "accepted":
+        if member.status == TeamMemberStatus.ACCEPTED:
             await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
 
@@ -95,7 +96,7 @@ class TeamMemberService:
             )
 
             member.user_id = user.id
-            member.status = "accepted"
+            member.status = TeamMemberStatus.ACCEPTED
             member.password_set = False
             member.accepted_at = datetime.now(timezone.utc)
             try:
@@ -125,7 +126,7 @@ class TeamMemberService:
         user.password_hash = auth_service.hash_password(new_password)
         await user.save(update_fields=["password_hash", "updated_at"])
 
-        member = await TeamMember.get_or_none(user=user, status="accepted")
+        member = await TeamMember.get_or_none(user=user, status=TeamMemberStatus.ACCEPTED)
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member record not found")
         member.password_set = True
@@ -164,7 +165,7 @@ class TeamMemberService:
         await member.delete()
 
     async def get_member_by_user(self, user: User) -> TeamMember | None:
-        return await TeamMember.get_or_none(user=user, status="accepted").select_related("hospital")
+        return await TeamMember.get_or_none(user=user, status=TeamMemberStatus.ACCEPTED).select_related("hospital")
 
     async def reset_member_password(self, hospital: Hospital, member_id: UUID) -> dict:
         member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")

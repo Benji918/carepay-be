@@ -144,21 +144,23 @@ class AuthService:
         return user
 
     async def login(self, data: UserLogin) -> User:
-        user = await User.filter(email=data.email).first()
+        from app.modules.team_members.models import TeamMember, TeamMemberStatus
+        from tortoise.query_utils import Prefetch
+
+        user = await User.filter(email=data.email) \
+            .select_related('hospital') \
+            .prefetch_related(Prefetch('team_memberships', queryset=TeamMember.filter(status=TeamMemberStatus.ACCEPTED))) \
+            .first()
+
         if not user or not self.verify_password(data.password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
 
-        from app.modules.hospitals.models import Hospital
-        from app.modules.team_members.models import TeamMember
-        
-        hospital = await Hospital.get_or_none(user=user)
-        member = await TeamMember.get_or_none(user=user, status="accepted")
-        if not hospital and not member:
+        if not user.hospital and not user.team_memberships:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="User is not associated with any hospital!",
+                detail="User is not associated with any hospital",
             )
 
         return user

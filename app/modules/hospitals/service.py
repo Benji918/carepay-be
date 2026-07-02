@@ -1,3 +1,4 @@
+from app.modules.team_members.models import TeamMemberStatus
 import logging
 from uuid import UUID
 from decimal import Decimal
@@ -66,7 +67,8 @@ class HospitalService:
                     hospital=hospital,
                     email=data.email,
                     role=TeamRole.ADMIN,
-                    status="accepted",
+                    status=TeamMemberStatus.ACCEPTED,
+                    password_set=True,
                     using_db=conn,
                 )
             except IntegrityError:
