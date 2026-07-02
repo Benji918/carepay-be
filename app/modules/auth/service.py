@@ -157,7 +157,7 @@ class AuthService:
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
 
-        if not user.hospital and not user.team_memberships:
+        if not user.hospital or not user.team_memberships:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User is not associated with any hospital",
