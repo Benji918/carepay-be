@@ -134,12 +134,25 @@ class TransactionHistoryResponse(BaseModel):
 class WalkInPatientCreate(BaseModel):
     """Request schema for creating a walk-in patient."""
 
-    full_name: str
     patient_name: str
     patient_location: str
     amount: Decimal
     payer_name: str
     his_number: str
+    
+    @field_validator('amount')
+    @classmethod
+    def amount_must_be_positive(cls, value: Decimal) -> Decimal:
+        if value <= 0:
+            raise ValueError("Amount must be greater than 0")
+        return value
+    
+    @field_validator("patient_name", "payer_name")
+    @classmethod
+    def name_must_be_letters_only(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z]+(?:\s[A-Za-z]+)*", value):
+            raise ValueError("Must contain only letters and spaces (no numbers or special characters)!")
+        return value
 
 
 class WalkInPatientResponse(BaseModel):

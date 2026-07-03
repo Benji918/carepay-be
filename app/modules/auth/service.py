@@ -161,6 +161,8 @@ class AuthService:
             .select_related('hospital') \
             .prefetch_related(Prefetch('team_memberships', queryset=TeamMember.filter(status=TeamMemberStatus.ACCEPTED))) \
             .first()
+        
+        print(user)
 
         if not user or not self.verify_password(data.password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
