@@ -89,6 +89,12 @@ class VirtualAccountInfo(BaseModel):
     amount: Optional[Decimal]
     expires_at: Optional[datetime] = None
     virtual_account_type: Optional[VA_TYPE] = None
+
+    @field_serializer("amount")
+    def serialize_amount(self, v: Decimal | None) -> str | None:
+        if v is None:
+            return None
+        return f"{v:.2f}"
     
 
 
@@ -175,7 +181,7 @@ class WalkInPatientResponse(BaseModel):
 
     @field_serializer("amount")
     def serialize_amount(self, v: Decimal) -> str:
-        return str(v.normalize())
+        return f"{v:.2f}"
 
     class Config:
         from_attributes = True

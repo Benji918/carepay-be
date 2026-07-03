@@ -193,7 +193,7 @@ class WalkInPatientService:
                 "account_number": walk_in.nomba_bank_account_number,
                 "account_name": walk_in.nomba_bank_account_name,
                 "bank_name": walk_in.nomba_bank_name,
-                "amount": walk_in.amount.normalize(),
+                "amount": walk_in.amount,
                 "expires_at": walk_in.nomba_account_expires_at,
                 "virtual_account_type": walk_in.nomba_virtual_account_type,
             },

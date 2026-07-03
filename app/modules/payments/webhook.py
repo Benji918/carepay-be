@@ -124,8 +124,8 @@ async def handle_inbound_payment(payload: dict) -> dict | None:
     narration = txn_data.get("narration", "")
     currency = txn_data.get("currency", "NGN")
 
-    if not account_ref or not amount_raw:
-        logger.error("Webhook missing required fields: accountRef=%s, amount=%s", account_ref, amount_raw)
+    if not account_ref or not amount_raw or not data:
+        logger.error("Webhook missing required fields: accountRef=%s, amount=%s, data=%s", account_ref, amount_raw, data)
         return None
 
     amount = Decimal(str(amount_raw))
