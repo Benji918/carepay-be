@@ -160,7 +160,7 @@ class WalkInPatientResponse(BaseModel):
 
     id: UUID
     patient_location: str
-    amount: str
+    amount: Decimal
     payer_name: str
     patient_name: str
     nomba_bank_account_number: Optional[str]
@@ -179,7 +179,6 @@ class WalkInPatientResponse(BaseModel):
 
 class WalkInPatientCreateResponse(BaseModel):
     """Response schema returned when creating a new walk-in patient."""
-
     patient: WalkInPatientResponse
     virtual_account: VirtualAccountInfo
 
