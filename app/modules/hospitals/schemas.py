@@ -141,7 +141,6 @@ class BankInfo(BaseModel):
     bank_name: Optional[str] = None
     bank_account_number: Optional[str] = None
     bank_account_name: Optional[str] = None
-    bank_code: Optional[str] = None
 
 
 class ParentAccountDetails(BaseModel):

@@ -159,12 +159,26 @@ class HospitalService:
             "parent": {
                 "account_id": parent.get("accountId"),
                 "account_name": parent.get("accountName"),
-                "banks": parent['banks'],
+                "banks" : [
+                    {
+                        "bank_name": bank["bankName"],
+                        "bank_account_number": bank["bankAccountNumber"],
+                        "bank_account_name": bank["bankAccountName"],
+                    }
+                    for bank in parent["banks"]
+                ],
             },
             "sub_account": {
                 "account_id": sub.get("accountId"),
                 "account_name": sub.get("accountName"),
-                "banks": sub['banks'],
+                "banks" : [
+                    {
+                        "bank_name": bank["bankName"],
+                        "bank_account_number": bank["bankAccountNumber"],
+                        "bank_account_name": bank["bankAccountName"],
+                    }
+                    for bank in sub["banks"]
+                ],
             },
         }
 
