@@ -155,12 +155,13 @@ class PaymentService:
             return response.json()["data"]
 
     @async_retry_with_backoff(max_attempts=3, base_delay=2.0, exceptions=(httpx.HTTPError,))
-    async def fetch_parent_balance(self, hospital: Hospital) -> Decimal:
-        """Fetch the hospital's Nomba parent account balance."""
+    async def fetch_sub_account_balance(self, hospital: Hospital) -> Decimal:
+        """Fetch the hospital's Nomba sub-account balance."""
         access_token = await nomba_auth.get_access_token(hospital)
+        sub_account_id = hospital.nomba_sub_account_id
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
-                f"{NOMBA_BASE_URL}/v1/accounts/balance",
+                f"{NOMBA_BASE_URL}/v1/accounts/{sub_account_id}/balance",
                 headers={
                     "Authorization": f"Bearer {access_token}",
                     "accountId": hospital.nomba_account_id,

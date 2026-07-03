@@ -142,7 +142,7 @@ class HospitalService:
         return hospital
 
     async def get_balance(self, hospital: Hospital) -> Decimal:
-        return await payment_service.fetch_parent_balance(hospital)
+        return await payment_service.fetch_sub_account_balance(hospital)
 
     async def get_transactions(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
         offset = (page - 1) * limit
