@@ -89,7 +89,7 @@ class NombaAuthService:
         await redis.delete(f"nomba:access_token:{hospital.id}")
 
     @staticmethod
-    async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str) -> bool:
+    async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str, nomba_sub_account_id: str) -> bool:
         async with httpx.AsyncClient(timeout=15.0) as client:
             token_resp = await client.post(
                 NOMBA_TOKEN_URL,
@@ -111,7 +111,7 @@ class NombaAuthService:
             }
             parent_resp, sub_resp = await asyncio.gather(
                 client.get(NOMBA_PARENT_ACCOUNT_URL, headers=headers),
-                client.get(NOMBA_SUB_ACCOUNT_URL, headers=headers),
+                client.get(NOMBA_SUB_ACCOUNT_URL, params={"accountId": nomba_sub_account_id}, headers=headers),
             )
             return parent_resp.status_code == 200 and sub_resp.status_code == 200
 

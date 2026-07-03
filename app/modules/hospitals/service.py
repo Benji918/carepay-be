@@ -89,12 +89,13 @@ class HospitalService:
             client_id=data.client_id,
             client_secret=data.client_secret,
             nomba_account_id=data.nomba_account_id,
+            nomba_sub_account_id=data.nomba_sub_account_id
         )
 
         if not valid:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Nomba credentials or account ID could not be verified",
+                detail="Nomba credentials could not be verified!",
             )
 
         vault.store_nomba_credentials(str(hospital.id), data.client_id, data.client_secret)
