@@ -168,7 +168,6 @@ class WalkInPatientService:
             walk_in = await WalkInPatient.create(
                 user=user,
                 hospital=hospital,
-                full_name=data.full_name,
                 patient_name=data.patient_name,
                 patient_location=data.patient_location,
                 amount=data.amount,

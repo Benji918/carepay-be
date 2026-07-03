@@ -76,7 +76,7 @@ class PaymentService:
 
         body = {
             "accountRef": account_ref,
-            "accountName": walk_in.full_name,
+            "accountName": walk_in.patient_name,
             "currency": "NGN",
             "expectedAmount": float(walk_in.amount),
             "expiryDate": expiry.strftime("%Y-%m-%d")
