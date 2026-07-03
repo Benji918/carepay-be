@@ -37,7 +37,7 @@ class TeamMemberUpdate(BaseModel):
 class InviteAcceptResponse(BaseModel):
     message: str
     email: str
-    temporary_password: str
+    access_token : str
 
 
 class SetPasswordResponse(BaseModel):

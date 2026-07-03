@@ -1,3 +1,4 @@
+from app.modules.auth.models import UserRole
 from app.modules.team_members.models import TeamMemberStatus
 from app.modules.patients.models import WardType
 import logging
@@ -29,25 +30,27 @@ RESET_TOKEN_PREFIX = "password_reset:"
 class TeamMemberService:
 
     async def invite(self, hospital: Hospital, ward: WardType, inviter_name: str, email: str) -> TeamMember:
-        existing = await TeamMember.filter(hospital=hospital, email=email).first()
-        if existing and existing.status == "accepted":
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")
-        if existing and existing.status == "pending":
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An invitation has already been sent to this email")
+        async with in_transaction() as conn:
+            existing = await TeamMember.filter(hospital=hospital, email=email).using_db(conn).first()
+            if existing and existing.status == "accepted":
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User is already on the team")
+            if existing and existing.status == "pending":
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An invitation has already been sent to this email")
 
-        try:
-            member = await TeamMember.create(
-                hospital=hospital,
-                email=email,
-                role=TeamRole.CLERK,
-                status=TeamMemberStatus.PENDING,
-                ward=ward,
-            )
-        except IntegrityError:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"A clerk already exists for this hospital",
-            )
+            try:
+                member = await TeamMember.create(
+                    hospital=hospital,
+                    email=email,
+                    role=TeamRole.CLERK,
+                    status=TeamMemberStatus.PENDING,
+                    ward=ward,
+                    using_db=conn,
+                )
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A clerk already exists for this hospital",
+                )
 
         token = secrets.token_urlsafe(32)
         redis = await get_redis()
@@ -58,7 +61,7 @@ class TeamMemberService:
         )
 
         invite_url = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
-        
+
         send_invite_email_task.delay(inviter_name, hospital.name, email, invite_url)
 
         return member
@@ -72,7 +75,7 @@ class TeamMemberService:
         data = json.loads(data_raw)
         email = data["email"]
 
-        member = await TeamMember.get_or_none(id=UUID(data["team_member_id"]))
+        member = await TeamMember.get_or_none(id=UUID(data["team_member_id"])).select_related("hospital")
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
         if member.status == TeamMemberStatus.ACCEPTED:
@@ -90,7 +93,7 @@ class TeamMemberService:
                 email=email,
                 name=name,
                 password_hash=auth_service.hash_password(temp_password),
-                role="clerk",
+                role=UserRole.CLERK,
                 phone_number=phone_number,
                 using_db=conn,
             )
@@ -98,10 +101,11 @@ class TeamMemberService:
             member.user_id = user.id
             member.status = TeamMemberStatus.ACCEPTED
             member.password_set = False
+            member.email = email
             member.accepted_at = datetime.now(timezone.utc)
             try:
                 await member.save(
-                    update_fields=["user_id", "status", "password_set", "accepted_at", "updated_at"],
+                    update_fields=["user_id", "status", "password_set", "email", "accepted_at", "updated_at"],
                     using_db=conn,
                 )
             except IntegrityError:
@@ -113,7 +117,7 @@ class TeamMemberService:
         await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
 
         dashboard_url = f"{settings.FRONTEND_URL}/dashboard"
-        send_welcome_email_task.delay(member.name, member.hospital.name, email, dashboard_url)
+        send_welcome_email_task.delay(user.name, member.hospital.name, email, dashboard_url)
         
         return {"member": member}
 

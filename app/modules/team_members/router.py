@@ -1,3 +1,4 @@
+from app.modules.auth.models import UserRole
 from fastapi import APIRouter, Depends, Form, Query
 from uuid import UUID
 from app.modules.auth.models import User
@@ -30,10 +31,11 @@ async def accept_invite(
     phone_number: str = Form(...),
 ):
     result = await team_member_service.accept_invite(token, name, phone_number)
+    access_token, _ = auth_service.create_access_token(str(result["member"].user_id), UserRole.CLERK)
     return InviteAcceptResponse(
         message="Invitation accepted successfully",
         email=result["member"].email,
-        temporary_password=result["temporary_password"],
+        access_token=access_token,
     )
 
 

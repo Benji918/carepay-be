@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
 
-    FRONTEND_URL: str = "https://carepay-web.netlify.app"
+    FRONTEND_URL: str 
 
     INVITE_EXPIRE_HOURS: int = 48
 
