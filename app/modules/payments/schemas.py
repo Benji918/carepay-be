@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
@@ -66,7 +67,7 @@ class WebhookResponse(BaseModel):
     status: str
     event_type: Optional[str] = None
     transaction_id: Optional[str] = None
-    amount: Optional[str] = None
+    amount: Optional[Decimal] = None
     currency: Optional[str] = None
     narration: Optional[str] = None
     sender_account_name: Optional[str] = None
