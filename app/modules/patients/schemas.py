@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import field_validator, field_serializer
 from pydantic import BaseModel
 from uuid import UUID
 from datetime import datetime
@@ -172,6 +172,10 @@ class WalkInPatientResponse(BaseModel):
     paid: bool
     created_at: datetime
     updated_at: datetime
+
+    @field_serializer("amount")
+    def serialize_amount(self, v: Decimal) -> str:
+        return str(v.normalize())
 
     class Config:
         from_attributes = True
