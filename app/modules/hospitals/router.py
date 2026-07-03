@@ -59,6 +59,7 @@ async def me(auth_service: AuthService = Depends(auth_service.get_current_user))
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     try:
         bank_details = await hospital_service.get_bank_details(hospital)
+        print(bank_details)
     except Exception:
         bank_details = None
     return HospitalDetailResponse(
