@@ -159,12 +159,12 @@ class HospitalService:
             "parent": {
                 "account_id": parent.get("accountId"),
                 "account_name": parent.get("accountName"),
-                "banks": parent.get("banks", []),
+                "banks": parent['banks'],
             },
             "sub_account": {
                 "account_id": sub.get("accountId"),
                 "account_name": sub.get("accountName"),
-                "banks": sub.get("banks", []),
+                "banks": sub['banks'],
             },
         }
 
