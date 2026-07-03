@@ -89,9 +89,13 @@ async def nomba_webhook(
 
     if event_type in ("payment_success", "VIRTUAL_ACCOUNT.CREDIT"):
         logger.info("Processing inbound payment")
-        payment_data = await handle_inbound_payment(payload)
-        if payment_data:
-            result.update(payment_data)
+        try:
+            payment_data = await handle_inbound_payment(payload)
+            if payment_data:
+                result.update(payment_data)
+        except Exception as e:
+            logger.exception("Failed to process inbound payment: %s", e)
+            result = {"status": "error", "event_type": event_type, "detail": str(e)}
     else:
         logger.info("Unhandled webhook event type: %s", event_type)
 
@@ -112,7 +116,7 @@ async def handle_inbound_payment(payload: dict) -> dict | None:
     customer = data.get("customer", {})
 
     account_ref = txn_data.get("aliasAccountReference")
-    amount = str(txn_data.get("transactionAmount", ""))
+    amount_raw = txn_data.get("transactionAmount", "")
     transaction_id = txn_data.get("transactionId") or data.get("id")
     session_id = txn_data.get("sessionId")
     sender_name = customer.get("senderName")
@@ -120,9 +124,11 @@ async def handle_inbound_payment(payload: dict) -> dict | None:
     narration = txn_data.get("narration", "")
     currency = txn_data.get("currency", "NGN")
 
-    if not account_ref or not amount:
-        logger.error("Webhook missing required fields: accountRef=%s, amount=%s", account_ref, amount)
+    if not account_ref or not amount_raw:
+        logger.error("Webhook missing required fields: accountRef=%s, amount=%s", account_ref, amount_raw)
         return None
+
+    amount = Decimal(str(amount_raw))
 
     base = {
         "transaction_id": transaction_id,
@@ -153,7 +159,7 @@ async def _handle_walk_in_payment(
     account_ref: str,
     transaction_id: str,
     session_id: str | None,
-    amount: str,
+    amount: Decimal,
     sender_name: str | None,
     sender_bank: str | None,
     narration: str,
@@ -197,7 +203,7 @@ async def _handle_walk_in_payment(
     return {
         "patient_type": "walk_in",
         "patient_id": str(walk_in.id),
-        "patient_name": walk_in.full_name,
+        "patient_name": walk_in.patient_name,
     }
 
 
@@ -205,7 +211,7 @@ async def _handle_admission_payment(
     account_ref: str,
     transaction_id: str,
     session_id: str | None,
-    amount: str,
+    amount: Decimal,
     sender_name: str | None,
     sender_bank: str | None,
     narration: str,
@@ -242,7 +248,12 @@ async def _handle_admission_payment(
         )
         logger.info("Transaction %s created: %s", transaction_id, transaction)
 
-        if not created:
+        if created:
+            patient.paid = True
+            patient.paid_at = datetime.now(timezone.utc)
+            await patient.save(update_fields=["paid", "paid_at", "updated_at"], using_db=conn)
+            logger.info("Admission patient %s marked as paid", patient.id)
+        else:
             logger.info("Transaction %s already exists, skipping", transaction_id)
 
     return {

@@ -39,6 +39,8 @@ class AdmissionPatient(models.Model):
     nomba_bank_name = fields.CharField(max_length=255, null=True)
     nomba_account_holder_id = fields.CharField(max_length=255, null=True)
     nomba_account_status = fields.CharField(max_length=20, default="pending")
+    paid = fields.BooleanField(default=False)
+    paid_at = fields.DatetimeField(null=True)
 
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
