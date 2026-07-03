@@ -4,7 +4,8 @@ from uuid import UUID
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
-from app.modules.patients.models import WardType, PatientType
+from app.modules.patients.models import WardType, PatientType, VA_TYPE
+from app.modules.hospitals.schemas import DoctorResponse
 import re
 
 
@@ -16,6 +17,7 @@ class AdmissionPatientCreate(BaseModel):
     patient_type: PatientType
     his_number: Optional[str] = None
     amount: Decimal
+    doctor_id: Optional[UUID] = None
     
     @field_validator("full_name")
     @classmethod
@@ -64,11 +66,13 @@ class AdmissionPatientResponse(BaseModel):
     ward: str
     his_number: Optional[str]
     patient_type: str
+    doctor: Optional[DoctorResponse] = None
     nomba_account_ref: Optional[str]
     nomba_bank_account_number: Optional[str]
     nomba_bank_account_name: Optional[str]
     nomba_bank_name: Optional[str]
     nomba_account_status: str
+    nomba_virtual_account_type: VA_TYPE = VA_TYPE.STATIC_VA
     created_at: datetime
     updated_at: datetime
 
@@ -84,6 +88,7 @@ class VirtualAccountInfo(BaseModel):
     bank_name: Optional[str]
     amount: Optional[Decimal]
     expires_at: Optional[datetime] = None
+    virtual_account_type: Optional[VA_TYPE] = None
     
 
 
@@ -130,25 +135,26 @@ class WalkInPatientCreate(BaseModel):
     """Request schema for creating a walk-in patient."""
 
     full_name: str
-    phone: str
+    patient_name: str
     patient_location: str
     amount: Decimal
     payer_name: str
+    his_number: str
 
 
 class WalkInPatientResponse(BaseModel):
     """Response schema for a single walk-in patient."""
 
     id: UUID
-    full_name: str
-    phone: str
     patient_location: str
     amount: str
     payer_name: str
+    patient_name: str
     nomba_bank_account_number: Optional[str]
     nomba_bank_account_name: Optional[str]
     nomba_bank_name: Optional[str]
     nomba_account_status: str
+    nomba_virtual_account_type: str = VA_TYPE.DYNAMIC_VA
     nomba_account_expires_at: Optional[datetime]
     paid: bool
     created_at: datetime

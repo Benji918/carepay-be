@@ -9,7 +9,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.core.config import Settings
 from app.core.redis import get_redis
 from app.modules.auth.models import User, BlacklistedToken
-from app.modules.auth.schemas import UserRegister, UserLogin
+from app.modules.auth.schemas import UserRegister, UserLogin, UserRole
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,7 @@ API_AUDIENCE = "carepay-api"
 JWT_ISSUER = "carepay-be"
 ACCESS_BLACKLIST_PREFIX = "access_blacklist:"
 REFRESH_TOKEN_TTL = 60 * 60 * 24 * 7  # 7 days in seconds
+VALID_ROLES = {"admin", "clerk"}
 
 
 class AuthService:
@@ -132,6 +133,15 @@ class AuthService:
             if not existing:
                 await BlacklistedToken.create(token=refresh_jti, expires_at=expires_at)
 
+    @staticmethod
+    def validate_role(role: str) -> str:
+        if role not in VALID_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid role '{role}'. Must be one of: {', '.join(sorted(VALID_ROLES))}",
+            )
+        return role
+
     async def register(self, data: UserRegister) -> User:
         existing = await User.filter(email=data.email).first()
         if existing:
@@ -139,7 +149,7 @@ class AuthService:
         user = await User.create(
             email=data.email,
             password_hash=self.hash_password(data.password),
-            role=data.role,
+            role=self.validate_role(data.role),
         )
         return user
 

@@ -6,7 +6,7 @@ from typing import Optional
 from app.core.retry import async_retry_with_backoff
 from app.modules.payments.nomba import NombaAuthService
 from app.modules.hospitals.models import Hospital
-from app.modules.patients.models import AdmissionPatient, PatientType, WalkInPatient
+from app.modules.patients.models import AdmissionPatient, PatientType, WalkInPatient, VA_TYPE
 from app.modules.payments.models import Transaction, TransactionStatus
 from app.core.config import Settings
 
@@ -60,6 +60,7 @@ class PaymentService:
         patient.nomba_bank_name = data["bankName"]
         patient.nomba_account_holder_id = data["accountHolderId"]
         patient.nomba_account_status = "active"
+        patient.nomba_virtual_account_type = VA_TYPE.STATIC_VA
         patient.amount = float(amount)
         await patient.save()
 
@@ -100,6 +101,7 @@ class PaymentService:
         walk_in.nomba_bank_name = data["bankName"]
         walk_in.nomba_account_holder_id = data["accountHolderId"]
         walk_in.nomba_account_status = "active"
+        walk_in.nomba_virtual_account_type = VA_TYPE.DYNAMIC_VA
         walk_in.nomba_account_expires_at = expiry
         await walk_in.save()
 
@@ -240,6 +242,38 @@ class PaymentService:
             len(all_results), hospital.id, date_from, date_to,
         )
         return all_results
+
+
+    @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
+    async def fetch_parent_account_details(self, hospital: Hospital) -> dict:
+        """Fetch the parent account details from Nomba."""
+        access_token = await nomba_auth.get_access_token(hospital)
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"{NOMBA_BASE_URL}/v1/accounts/parent",
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "accountId": hospital.nomba_account_id,
+                },
+            )
+            response.raise_for_status()
+            return response.json()["data"]
+
+    @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
+    async def fetch_sub_account_details(self, hospital: Hospital) -> dict:
+        """Fetch the sub-account details from Nomba."""
+        access_token = await nomba_auth.get_access_token(hospital)
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"{NOMBA_BASE_URL}/v1/accounts/sub-account-details",
+                params={"accountId": hospital.nomba_sub_account_id},
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "accountId": hospital.nomba_account_id,
+                },
+            )
+            response.raise_for_status()
+            return response.json()["data"]
 
 
 __all__ = ['PaymentService']

@@ -30,6 +30,7 @@ dependencies = [
     "sqlalchemy>=2.0.51",
     "tortoise-orm[asyncpg]>=0.21.0",
     "uvicorn>=0.49.0",
+    "randomname>=0.2.1",
 ]
 
 [dependency-groups]

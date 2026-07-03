@@ -11,6 +11,9 @@ class TransactionResponse(BaseModel):
     id: UUID
     hospital_id: UUID
     patient_id: Optional[UUID]
+    patient_name: Optional[str] = None
+    patient_phone: Optional[str] = None
+    patient_type: Optional[str] = None
     nomba_transaction_id: Optional[str]
     amount: str
     currency: str
@@ -41,6 +44,9 @@ def transaction_to_dict(txn: Transaction) -> dict:
         "id": txn.id,
         "hospital_id": txn.hospital_id,
         "patient_id": txn.patient_id,
+        "patient_name": txn.patient_name,
+        "patient_phone": txn.patient_phone,
+        "patient_type": txn.patient_type,
         "nomba_transaction_id": txn.nomba_transaction_id,
         "amount": str(txn.amount),
         "currency": txn.currency,

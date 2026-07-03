@@ -1,4 +1,4 @@
-from app.modules.hospitals.schemas import HospitalTransactionRequest
+from app.modules.hospitals.schemas import HospitalTransactionRequest, BankAccountDetailsResponse
 from app.modules.auth.service import AuthService
 from logging import error
 from fastapi import HTTPException, status
@@ -8,7 +8,7 @@ from app.modules.auth.models import User
 from app.modules.auth.service import auth_service, rbac
 from app.modules.hospitals.models import Hospital, HospitalType, HospitalState, RecordManagement
 from app.modules.hospitals.service import HospitalService
-from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, NombaSetup, BalanceResponse, TransactionListResponse
+from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, HospitalDetailResponse, NombaSetup, BalanceResponse, TransactionListResponse
 
 router = APIRouter(prefix="/hospitals", tags=["hospitals"])
 hospital_service = HospitalService()
@@ -52,12 +52,19 @@ async def nomba_setup(data: NombaSetup):
     return await hospital_service.setup_nomba(hospital, data)
 
 
-@router.get("/me", response_model=HospitalResponse)
+@router.get("/me", response_model=HospitalDetailResponse)
 async def me(auth_service: AuthService = Depends(auth_service.get_current_user)):
     hospital = await Hospital.get_or_none(user_id=auth_service.id)
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
-    return hospital
+    try:
+        bank_details = await hospital_service.get_bank_details(hospital)
+    except Exception:
+        bank_details = None
+    return HospitalDetailResponse(
+        **HospitalResponse.model_validate(hospital).model_dump(),
+        bank_details=bank_details,
+    )
 
 
 @router.patch("/me", response_model=HospitalResponse)
@@ -69,6 +76,11 @@ async def update(data: HospitalUpdate, hospital: Hospital = Depends(rbac.require
 async def balance(hospital: Hospital = Depends(rbac.require_hospital_access)):
     bal = await hospital_service.get_balance(hospital)
     return BalanceResponse(available_balance=bal)
+
+
+@router.get("/me/bank-details", response_model=BankAccountDetailsResponse)
+async def bank_details(hospital: Hospital = Depends(rbac.require_hospital_access)):
+    return await hospital_service.get_bank_details(hospital)
 
 
 @router.get("/me/transactions", response_model=TransactionListResponse)

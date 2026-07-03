@@ -171,6 +171,9 @@ async def _handle_walk_in_payment(
             nomba_transaction_id=transaction_id,
             defaults={
                 "hospital": walk_in.hospital,
+                "patient_name": walk_in.patient_name,
+                "his_number": walk_in.his_number,
+                "patient_type": "walk_in",
                 "nomba_session_id": session_id,
                 "nomba_account_ref": account_ref,
                 "amount": amount,
@@ -221,6 +224,10 @@ async def _handle_admission_payment(
             defaults={
                 "hospital": patient.hospital,
                 "patient": patient,
+                "patient_name": patient.full_name,
+                "patient_phone": patient.phone,
+                "patient_type": "admission",
+                "his_number": patient.his_number,
                 "nomba_session_id": session_id,
                 "nomba_account_ref": account_ref,
                 "amount": amount,

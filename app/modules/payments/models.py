@@ -28,6 +28,11 @@ class Transaction(models.Model):
     hospital = fields.ForeignKeyField("models.Hospital", related_name="transactions", on_delete=fields.RESTRICT)
     patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
 
+    patient_name = fields.CharField(max_length=255, null=True)
+    patient_phone = fields.CharField(max_length=20, null=True)
+    patient_type = fields.CharField(max_length=20, null=True)
+    his_number = fields.CharField(max_length=30, null=True)
+
     nomba_transaction_id = fields.CharField(max_length=255, null=True, unique=True)
     nomba_session_id = fields.CharField(max_length=255, null=True)
     nomba_account_ref = fields.CharField(max_length=255, null=True)

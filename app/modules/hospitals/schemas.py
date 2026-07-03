@@ -104,6 +104,9 @@ class TransactionItem(BaseModel):
     narration: Optional[str]
     sender_account_name: Optional[str]
     sender_bank_name: Optional[str]
+    patient_name: Optional[str] = None
+    patient_phone: Optional[str] = None
+    patient_type: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -121,6 +124,49 @@ class TransactionListResponse(BaseModel):
     limit: int
 
 
+class DoctorResponse(BaseModel):
+    id: UUID
+    name: str
+    email: str
+    phone: str
+    is_verified: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class BankInfo(BaseModel):
+    bank_name: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_code: Optional[str] = None
+
+
+class ParentAccountDetails(BaseModel):
+    account_id: Optional[str] = None
+    account_name: Optional[str] = None
+    banks: list[BankInfo] = []
+
+
+class SubAccountDetails(BaseModel):
+    account_id: Optional[str] = None
+    account_name: Optional[str] = None
+    banks: list[BankInfo] = []
+
+
+class BankAccountDetailsResponse(BaseModel):
+    parent: Optional[ParentAccountDetails] = None
+    sub_account: Optional[SubAccountDetails] = None
+
+
+class HospitalDetailResponse(HospitalResponse):
+    bank_details: Optional[BankAccountDetailsResponse] = None
+
+
 __all__ = ['NombaSetup', 'HospitalRegister', 'HospitalUpdate', 'HospitalResponse', 
            'BalanceResponse', 'TransactionItem', 'TransactionListResponse', 
-           'HospitalTransactionRequest']
+           'HospitalTransactionRequest', 'DoctorResponse',
+           'BankAccountDetailsResponse', 'ParentAccountDetails', 'SubAccountDetails',
+           'BankInfo', 'HospitalDetailResponse']
