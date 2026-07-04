@@ -61,10 +61,6 @@ class TeamMemberService:
         )
 
         invite_url = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
-        print("INVITE URL: ", invite_url)
-        print("INVITER NAME: ", inviter_name)
-        print("HOSPITAL NAME: ", hospital.name)
-        print("EMAIL: ", email)
         send_invite_email_task.delay(inviter_name, hospital.name, email, invite_url)
 
         return member
