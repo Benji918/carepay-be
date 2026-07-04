@@ -85,6 +85,7 @@ class HospitalService:
                 name=f"Dr.{suffix}",
                 email=f"doctor.{suffix}@carepay.ng",
                 phone=f"+23480{secrets.randbelow(90000000) + 10000000}",
+                is_verified=True,
                 using_db=conn,
             )
 
@@ -151,6 +152,9 @@ class HospitalService:
         )
         total = await Transaction.filter(hospital=hospital).count()
         return {"items": items, "total": total, "page": page, "limit": limit}
+
+    async def get_doctors(self, hospital: Hospital) -> list[Doctor]:
+        return await Doctor.filter(hospital=hospital).order_by("-created_at")
 
     async def get_bank_details(self, hospital: Hospital) -> dict:
         parent = await payment_service.fetch_parent_account_details(hospital)

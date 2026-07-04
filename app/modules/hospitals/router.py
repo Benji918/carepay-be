@@ -1,4 +1,4 @@
-from app.modules.hospitals.schemas import HospitalTransactionRequest, BankAccountDetailsResponse
+from app.modules.hospitals.schemas import HospitalTransactionRequest, BankAccountDetailsResponse, DoctorResponse
 from app.modules.auth.service import AuthService
 from logging import error
 from fastapi import HTTPException, status
@@ -9,6 +9,7 @@ from app.modules.auth.service import auth_service, rbac
 from app.modules.hospitals.models import Hospital, HospitalType, HospitalState, RecordManagement
 from app.modules.hospitals.service import HospitalService
 from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, HospitalDetailResponse, NombaSetup, BalanceResponse, TransactionListResponse
+from app.modules.team_members.models import TeamMember
 
 router = APIRouter(prefix="/hospitals", tags=["hospitals"])
 hospital_service = HospitalService()
@@ -93,3 +94,11 @@ async def transactions(
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return await hospital_service.get_transactions(hospital, page, limit)
+
+
+@router.get("/me/doctors", response_model=list[DoctorResponse])
+async def doctors(current_user: User = Depends(auth_service.get_current_user)):
+    hospital = await Hospital.get_or_none(user_id=current_user.id)
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
+    return await hospital_service.get_doctors(hospital)
