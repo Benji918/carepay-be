@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    @page {
+        size: 820px 720px;
+        margin: 0;
+    }
+    
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: 'DejaVu Sans', 'Helvetica', sans-serif;
+        color: #1a1a1a;
+        background: #ffffff;
+    }
+    .card {
+        width: 100%;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #e6e6e6;
+    }
+    .header {
+        background: #0f7a4f;
+        color: #ffffff;
+        padding: 22px 24px 20px 24px;
+    }
+    .header .brand {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 6px;
+    }
+    .header .badge {
+        float: right;
+        font-size: 11px;
+        opacity: 0.85;
+        margin-top: -2px;
+    }
+    .header .hospital-name {
+        font-size: 12px;
+        opacity: 0.92;
+        margin: 2px 0;
+    }
+    .header .hospital-addr {
+        font-size: 11.5px;
+        opacity: 0.85;
+        margin: 2px 0;
+    }
+    .body {
+        padding: 22px 24px 26px 24px;
+    }
+    .amount-label {
+        font-size: 11px;
+        color: #8a8a8a;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-bottom: 4px;
+    }
+    .amount-value {
+        font-size: 30px;
+        font-weight: 700;
+        color: #111111;
+    }
+    .amount-value .decimals {
+        color: #b9b9b9;
+        font-weight: 600;
+    }
+    .amount-words {
+        font-size: 11.5px;
+        color: #9a9a9a;
+        margin-top: 4px;
+    }
+    .divider {
+        border-top: 1px solid #eeeeee;
+        margin: 18px 0 4px 0;
+    }
+    table.details {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 6px;
+    }
+    table.details tr {
+        border-bottom: 1px solid #f1f1f1;
+    }
+    table.details tr:last-child {
+        border-bottom: none;
+    }
+    table.details td {
+        padding: 10px 0;
+        font-size: 12.5px;
+        vertical-align: middle;
+    }
+    table.details td.label {
+        color: #8a8a8a;
+    }
+    table.details td.value {
+        text-align: right;
+        font-weight: 600;
+        color: #1a1a1a;
+    }
+    .status-confirmed { color: #16a34a; font-weight: 700; }
+    .status-pending   { color: #d97706; font-weight: 700; }
+    .status-failed    { color: #dc2626; font-weight: 700; }
+
+    .footer {
+        padding: 20px 24px 24px 24px;
+    }
+    .qr-block { margin-bottom: 10px; }
+    .qr-block img { width: 66px; height: 66px; }
+    .receipt-no {
+        font-size: 11.5px;
+        color: #6a6a6a;
+        margin-top: 8px;
+    }
+    .disclaimer {
+        font-size: 10px;
+        color: #b0b0b0;
+        margin-top: 10px;
+        line-height: 1.4;
+    }
+</style>
+</head>
+<body>
+    <div class="card">
+        <div class="header">
+            <span class="badge">Payment receipt</span>
+            <div class="brand">CarePay</div>
+            <div class="hospital-name">{{ hospital_name }}</div>
+            <div class="hospital-addr">{{ hospital_address }}{% if hospital_phone %} &middot; {{ hospital_phone }}{% endif %}</div>
+        </div>
+
+        <div class="body">
+            <div class="amount-label">Amount Paid</div>
+            <div class="amount-value">&#8358;{{ amount_naira }}<span class="decimals">.{{ amount_kobo }}</span></div>
+            <div class="amount-words">{{ amount_in_words }}</div>
+
+            <div class="divider"></div>
+
+            <table class="details">
+                <tr><td class="label">Patient Name:</td><td class="value">{{ patient_name }}</td></tr>
+                <tr><td class="label">HIS Number:</td><td class="value">{{ his_number or '—' }}</td></tr>
+                {% if ward %}<tr><td class="label">Ward:</td><td class="value">{{ ward }}</td></tr>{% endif %}
+                <tr><td class="label">Payment Date:</td><td class="value">{{ payment_date }}</td></tr>
+                <tr><td class="label">Payment Method:</td><td class="value">Bank Transfer</td></tr>
+                <tr><td class="label">Nomba Reference:</td><td class="value">{{ nomba_reference or '—' }}</td></tr>
+                {% if virtual_account %}<tr><td class="label">Virtual Account:</td><td class="value">{{ virtual_account }}</td></tr>{% endif %}
+                {% if attending_doctor %}<tr><td class="label">Attending Doctor:</td><td class="value">{{ attending_doctor }}</td></tr>{% endif %}
+                {% if received_by %}<tr><td class="label">Received by:</td><td class="value">{{ received_by }}</td></tr>{% endif %}
+                <tr><td class="label">Status:</td><td class="value status-{{ status_class }}">{{ status_label }}</td></tr>
+            </table>
+        </div>
+
+        <div class="footer">
+            <div class="qr-block"><img src="data:image/png;base64,{{ qr_code_base64 }}" /></div>
+            <div class="receipt-no">Receipt no. {{ receipt_no }}</div>
+            <div class="disclaimer">
+                This receipt is computer-generated by CarePay and is valid without a physical stamp.
+                For queries contact {{ hospital_name }}{% if hospital_phone %} on {{ hospital_phone }}{% endif %}.
+            </div>
+        </div>
+    </div>
+</body>
+</html>

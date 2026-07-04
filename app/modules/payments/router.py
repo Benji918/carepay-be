@@ -1,3 +1,5 @@
+from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from uuid import UUID
 from app.modules.auth.service import AuthService, rbac
@@ -9,6 +11,7 @@ from app.modules.payments.schemas import (
     TransactionListResponse,
     transaction_to_dict,
 )
+import io
 
 router = APIRouter(prefix="", tags=["payments"])
 payment_service = PaymentService()
@@ -57,3 +60,26 @@ async def requery_transaction(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Transaction has no session ID to requery")
     data = await payment_service.requery_transaction(hospital, txn.nomba_session_id)
     return {"status": data.get("status"), "data": data}
+
+@router.get("/transactions/{transaction_id}/receipt", 
+            response_class=FileResponse,
+            responses={200: {"content": {"application/pdf": {}}}},
+)
+async def export_transaction_receipt(transaction_id: UUID):
+    """
+    Returns the payment receipt for a transaction as a downloadable PDF,
+    styled like the CarePay receipt design.
+    """
+    transaction = await Transaction.filter(id=transaction_id).select_related("hospital", "patient").first()
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+ 
+    pdf_bytes = await payment_service.render_transaction_receipt_pdf(transaction)
+ 
+    filename = f"receipt-{transaction.id}.pdf"
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+ 

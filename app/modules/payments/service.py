@@ -1,15 +1,24 @@
-from typing import Union
+import base64
+import hmac
+import hashlib
+import json
+import io
+import qrcode
+from typing import Union, Optional
 import httpx
 import logging
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
-from typing import Optional
 from app.core.retry import async_retry_with_backoff
 from app.modules.payments.nomba import NombaAuthService
 from app.modules.hospitals.models import Hospital
 from app.modules.patients.models import AdmissionPatient, PatientType, WalkInPatient, VA_TYPE
 from app.modules.payments.models import Transaction, TransactionStatus
 from app.core.config import Settings
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from num2words import num2words
+from weasyprint import HTML
+from fastapi import HTTPException, status
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +28,21 @@ NOMBA_BASE_URL = settings.NOMBA_BASE_URL
 
 WALK_IN_ACCOUNT_DAYS = 1
 
+TEMPLATES_DIR = "app/templates"
+ 
+_env = Environment(
+    loader=FileSystemLoader(TEMPLATES_DIR),
+    autoescape=select_autoescape(["html"]),
+)
+ 
+# Map internal transaction status -> what shows on the receipt.
+_STATUS_DISPLAY = {
+    TransactionStatus.SUCCESS: ("CONFIRMED", "confirmed"),
+    TransactionStatus.RECONCILED: ("CONFIRMED", "confirmed"),
+    TransactionStatus.PENDING: ("PENDING", "pending"),
+    TransactionStatus.FAILED: ("FAILED", "failed"),
+    TransactionStatus.REVERSED: ("REVERSED", "failed"),
+}
 
 class PaymentService:
     """Client for interacting with Nomba payment APIs.
@@ -276,6 +300,105 @@ class PaymentService:
             )
             response.raise_for_status()
             return response.json()["data"]
+    
+    
+    async def _amount_parts(self,amount: Decimal) -> tuple[str, str]:
+        """Split a Decimal amount into ('15,000', '00') naira/kobo display strings."""
+        naira = int(amount)
+        kobo = int((amount - naira) * 100)
+        return f"{naira:,}", f"{kobo:02d}"
+
+    async def _amount_in_words(self, amount: Decimal) -> str:
+        naira = int(amount)
+        words = num2words(naira).replace("-", " ").capitalize()
+        return f"{words} naira only"
+ 
+ 
+    async def _generate_qr_base64(self, payload: str) -> str:
+        """Generate a QR code PNG (as base64) encoding a verification payload/URL."""
+        qr = qrcode.QRCode(border=1, box_size=6)
+        qr.add_data(payload)
+        qr.make(fit=True)
+        img = qr.make_image(fill_color="black", back_color="white")
+    
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return base64.b64encode(buf.getvalue()).decode("ascii")
+ 
+ 
+    async def build_receipt_context(self, transaction: Transaction) -> dict:
+        """
+        Pulls everything the template needs out of a Transaction (and its
+        related hospital / patient), doing the necessary awaited FK fetches.
+        """
+        hospital = await Hospital.get_or_none(id=transaction.hospital_id)
+        if hospital is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Hospital associated with this transaction no longer exists",
+            )
+        patient: AdmissionPatient | WalkInPatient | None = transaction.patient
+        naira, kobo = await self._amount_parts(transaction.amount)
+        status_label, status_class = _STATUS_DISPLAY.get(
+            transaction.status, (transaction.status.upper(), "pending")
+        )
+ 
+        # Prefer live patient record fields, fall back to the snapshot stored on
+        # the transaction itself (patient_name/his_number columns) for cases
+        # where the patient FK is null (e.g. walk-ins) or was later modified.
+        patient_name = (patient.full_name if patient else None) or transaction.patient_name or "—"
+        his_number = (patient.his_number if patient else None) or transaction.his_number
+        ward = patient.ward if patient else None
+        attending_doctor = None
+        if patient and patient.doctor_id:
+            doctor = await patient.doctor
+            attending_doctor = getattr(doctor, "full_name", None) if doctor else None
+    
+        hospital_id = str(hospital.id) if hospital else ""
+        verification_data = json.dumps({
+            "id": str(transaction.id),
+            "amount": str(transaction.amount),
+            "status": transaction.status,
+            "ts": transaction.created_at.isoformat(),
+            "hospital": hospital_id,
+        }, separators=(",", ":"), sort_keys=True)
+        signature = hmac.new(
+            settings.JWT_SECRET.encode(),
+            verification_data.encode(),
+            hashlib.sha256,
+        ).hexdigest()[:16]
+        verification_payload = base64.b64encode(
+            json.dumps({"d": verification_data, "s": signature}, separators=(",", ":")).encode()
+        ).decode()
+    
+        return {
+            "hospital_name": hospital.name,
+            "hospital_address": getattr(hospital, "address", "") or "",
+            "hospital_phone": getattr(hospital, "phone", None),
+            "amount_naira": naira,
+            "amount_kobo": kobo,
+            "amount_in_words": await self._amount_in_words(transaction.amount),
+            "patient_name": patient_name,
+            "his_number": his_number,
+            "ward": ward,
+            "payment_date": transaction.created_at.strftime("%-d %B %Y, %H:%M"),
+            "nomba_reference": transaction.nomba_transaction_id,
+            "virtual_account": transaction.nomba_account_ref,
+            "attending_doctor": attending_doctor,
+            "received_by": None,  # populate if/when you track a cashier/user on the txn
+            "status_label": status_label,
+            "status_class": status_class,
+            "receipt_no": f"RCP-{transaction.created_at.year}-{str(transaction.id)[:8].upper()}",
+            "qr_code_base64": await self._generate_qr_base64(verification_payload),
+        }
+    
+    
+    async def render_transaction_receipt_pdf(self, transaction: Transaction) -> bytes:
+        """Public entrypoint: Transaction -> PDF bytes."""
+        context = await self.build_receipt_context(transaction)
+        template = _env.get_template("receipt.html")
+        html_string = template.render(**context)
+        return HTML(string=html_string, base_url=TEMPLATES_DIR).write_pdf()
 
 
 __all__ = ['PaymentService']
