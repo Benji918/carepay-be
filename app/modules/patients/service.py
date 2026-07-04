@@ -182,7 +182,7 @@ class PatientService:
         total = await Transaction.filter(patient=patient).count()
 
         total_paid = await Transaction.filter(patient=patient, status="success").annotate(total=Sum("amount")).values('total')
-        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid else Decimal("0.00")
+        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid and total_paid[0]["total"] is not None else Decimal("0.00")
         pending_count = await Transaction.filter(patient=patient, status="pending").count()
         payments_made = await Transaction.filter(patient=patient, status="success").count()
         amount_owing = (patient.amount or 0) - total_paid
@@ -317,7 +317,7 @@ class WalkInPatientService:
         total = await qs.count()
 
         total_paid = await qs.filter(status="success").annotate(total=Sum("amount")).values("total")
-        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid else Decimal("0.00")
+        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid and total_paid[0]["total"] is not None else Decimal("0.00")
         pending_count = await qs.filter(status="pending").count()
         payments_made = await qs.filter(status="success").count()
         amount_owing = (walk_in.amount or 0) - total_paid

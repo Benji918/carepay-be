@@ -43,7 +43,7 @@ class DashboardService:
             created_at__gte=today_start,
         )
         rows = await paid_today_qs.annotate(total=Sum("amount")).values("total")
-        amount_today = rows[0]["total"].quantize(Decimal("0.01")) if rows else Decimal("0.00")
+        amount_today = rows[0]["total"].quantize(Decimal("0.01")) if rows and rows[0]["total"] is not None else Decimal("0.00")
 
         result = {
             "total_successful_payments": total_successful,
@@ -134,7 +134,7 @@ class DashboardService:
 
             walkin_items = [
                 {
-                    "patient_name": w.full_name,
+                    "patient_name": w.patient_name,
                     "ward": w.patient_location,
                     "amount": str(w.amount),
                     "paid_at": w.paid_at or w.created_at,
