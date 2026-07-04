@@ -159,16 +159,23 @@ class AuthService:
 
         user = await User.filter(email=data.email) \
             .select_related('hospital') \
-            .prefetch_related(Prefetch('team_memberships', queryset=TeamMember.filter(email=data.email, status=TeamMemberStatus.ACCEPTED)))
+            .prefetch_related(
+                Prefetch(
+                    'team_memberships', 
+                    queryset=TeamMember.filter(
+                        email=data.email, 
+                        status=TeamMemberStatus.ACCEPTED
+                    ).select_related('hospital')
+                )
+            ).first()
         
-        print(user)
 
         if not user or not self.verify_password(data.password, user.password_hash):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
         if not user.is_active:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
 
-        if not user.hospital or not user.team_memberships:
+        if not user.hospital and not user.team_memberships:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User is not associated with any hospital",

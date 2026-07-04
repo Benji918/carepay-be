@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
     max_retries=3,
     default_retry_delay=60,
     autoretry_for=(Exception,),
-    retry_backoff=True,
+    # retry_backoff=True,
     retry_jitter=True,
 )
 def send_invite_email_task(self, inviter_name: str, hospital_name: str, email: str, invite_url: str):

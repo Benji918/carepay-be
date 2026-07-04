@@ -81,21 +81,23 @@ class TeamMemberService:
             await redis.delete(f"{INVITE_TOKEN_PREFIX}{token}")
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You are already on the team")
 
-        existing_user = await User.filter(email=email).first()
-        if existing_user:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
-
         temp_password = secrets.token_urlsafe(12)
-    
+
         async with in_transaction() as conn:
-            user = await User.create(
-                email=email,
-                name=data.name,
-                password_hash=auth_service.hash_password(temp_password),
-                role=UserRole.CLERK,
-                phone_number=data.phone_number,
-                using_db=conn,
-            )
+            try:
+                user = await User.create(
+                    email=email,
+                    name=data.name,
+                    password_hash=auth_service.hash_password(temp_password),
+                    role=UserRole.CLERK,
+                    phone_number=data.phone_number,
+                    using_db=conn,
+                )
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A user with this email already exists",
+                )
 
             member.user_id = user.id
             member.status = TeamMemberStatus.ACCEPTED

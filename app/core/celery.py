@@ -24,7 +24,9 @@ celery_app.conf.update(
     # Max tasks a single worker process can run before restarting (prevents memory leaks)
     worker_max_tasks_per_child=1000,
     # Task is acknowledged AFTER execution. If a worker crashes mid-task, it re-runs.
-    task_acks_late=True
+    task_acks_late=True,
+    # Re-queue task if the worker process is lost (killed/crashed)
+    task_reject_on_worker_lost=True,
 )
 
 celery_app.conf.beat_schedule = {

@@ -1,3 +1,4 @@
+from app.modules.team_members.models import TeamRole
 from fastapi import APIRouter, Depends
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
@@ -16,7 +17,7 @@ async def login(data: UserLogin):
     hospital = user.hospital
     requires_password_set = member is not None and not member.password_set
     team_invite_accepted = member is not None
-    nomba_onboarded = hospital.nomba_onboarded if hospital else False
+    nomba_onboarded = hospital.nomba_onboarded if hospital else (member.hospital.nomba_onboarded if member else False)
 
     return TokenResponse(
         access_token=access_token,
