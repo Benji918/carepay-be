@@ -27,14 +27,19 @@ class NombaAuthService:
 
         cached = await redis.get(cache_key)
         if cached:
-            return cached.decode()
+            ttl = await redis.ttl(cache_key)
+            if ttl > 300:
+                return cached.decode()
+            access_token = cached.decode()
+        else:
+            access_token = None
 
         creds = vault.get_nomba_credentials(str(hospital.id))
         refresh_token = creds.get("refresh_token", "")
 
-        if refresh_token:
+        if refresh_token and access_token:
             try:
-                return await self._refresh_access_token(hospital, refresh_token)
+                return await self._refresh_access_token(hospital, refresh_token, access_token)
             except Exception as e:
                 logger.warning("Refresh token failed for hospital %s: %s. Falling back to full re-auth.", hospital.id, e)
 
@@ -42,7 +47,7 @@ class NombaAuthService:
 
     async def _issue_token(self, hospital: Hospital) -> str:
         creds = vault.get_nomba_credentials(str(hospital.id))
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
                 NOMBA_TOKEN_URL,
                 headers={"accountId": hospital.nomba_account_id, "Content-Type": "application/json"},
@@ -58,11 +63,15 @@ class NombaAuthService:
         await self._persist_tokens(hospital, data)
         return data["access_token"]
 
-    async def _refresh_access_token(self, hospital: Hospital, refresh_token: str) -> str:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+    async def _refresh_access_token(self, hospital: Hospital, refresh_token: str, access_token: str) -> str:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
                 NOMBA_REFRESH_URL,
-                headers={"accountId": hospital.nomba_account_id, "Content-Type": "application/json"},
+                headers={
+                    "accountId": hospital.nomba_account_id,
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {access_token}",
+                },
                 json={"grant_type": "refresh_token", "refresh_token": refresh_token},
             )
             response.raise_for_status()
@@ -90,7 +99,7 @@ class NombaAuthService:
 
     @staticmethod
     async def verify_credentials(client_id: str, client_secret: str, nomba_account_id: str, nomba_sub_account_id: str) -> bool:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             token_resp = await client.post(
                 NOMBA_TOKEN_URL,
                 headers={"accountId": nomba_account_id, "Content-Type": "application/json"},

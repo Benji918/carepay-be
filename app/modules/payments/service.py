@@ -383,7 +383,7 @@ class PaymentService:
             "ward": ward,
             "payment_date": transaction.created_at.strftime("%-d %B %Y, %H:%M"),
             "nomba_reference": transaction.nomba_transaction_id,
-            "virtual_account": transaction.nomba_account_ref,
+            "virtual_account": transaction.patient.nomba_bank_account_number,
             "attending_doctor": attending_doctor,
             "received_by": None,  # populate if/when you track a cashier/user on the txn
             "status_label": status_label,

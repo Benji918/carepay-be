@@ -65,6 +65,13 @@ async def list_members(
     return await team_member_service.list_members(hospital, page, limit)
 
 
+@router.get("/members/{member_id}", response_model=TeamMemberResponse)
+async def get_member(
+    member_id: UUID,
+    hospital: Hospital = Depends(rbac.require_hospital_admin),
+):
+    return await team_member_service.get_member(hospital, member_id)
+
 @router.patch("/members/{member_id}", response_model=TeamMemberResponse)
 async def update_member(
     member_id: UUID,

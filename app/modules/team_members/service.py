@@ -193,6 +193,12 @@ class TeamMemberService:
         send_password_reset_email_task.delay(member.email, reset_url)
 
         return {"member": member}
+    
+    async def get_member(self, hospital: Hospital, member_id: UUID) -> TeamMember:
+        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")
+        if not member:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
+        return member
 
 
 team_member_service = TeamMemberService()
