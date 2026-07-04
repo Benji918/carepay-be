@@ -1,4 +1,5 @@
-from pydantic import BaseModel
+import re
+from pydantic import BaseModel, field_validator
 from uuid import UUID
 from datetime import datetime
 from typing import Optional
@@ -34,6 +35,32 @@ class TeamMemberUpdate(BaseModel):
     role: Optional[str] = None
 
 
+class TeamMemberInviteAcceptRequest(BaseModel):
+    name: str
+    phone_number: str
+
+    @field_validator("phone_number")
+    @classmethod
+    def phone_must_be_nigerian(cls, value: str) -> str:
+        if not value.startswith("+"):
+            raise ValueError("Phone number must include a country code (e.g., +234...)")
+        if not value.startswith("+234"):
+            raise ValueError("Phone number must be Nigerian (+234)")
+        stripped = value.lstrip("+")
+        if not stripped.isdigit():
+            raise ValueError("Phone number must contain only digits after +")
+        if len(stripped) < 10 or len(stripped) > 15:
+            raise ValueError("Phone number must be 10-15 digits")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def name_must_be_letters_only(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z]+(?:\s[A-Za-z]+)*", value):
+            raise ValueError("Must contain only letters and spaces (no numbers or special characters)")
+        return value
+
+
 class InviteAcceptResponse(BaseModel):
     message: str
     email: str
@@ -52,5 +79,5 @@ class TeamMemberResetPasswordResponse(BaseModel):
     email: str
 
 
-__all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'InviteAcceptResponse',
-           'TeamMemberUpdate', 'SetPasswordResponse', 'TeamMemberResetPasswordResponse']
+__all__ = ['TeamMemberResponse', 'TeamMemberListResponse', 'TeamMemberInviteAcceptRequest',
+           'InviteAcceptResponse', 'TeamMemberUpdate', 'SetPasswordResponse', 'TeamMemberResetPasswordResponse']

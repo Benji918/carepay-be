@@ -17,7 +17,7 @@ from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.models import TeamMember, TeamRole
-from app.modules.team_members.schemas import TeamMemberUpdate
+from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberInviteAcceptRequest
 
 logger = logging.getLogger(__name__)
 settings = Settings()
@@ -66,7 +66,7 @@ class TeamMemberService:
 
         return member
 
-    async def accept_invite(self, token: str, name: str, phone_number: str) -> dict:
+    async def accept_invite(self, token: str, data: TeamMemberInviteAcceptRequest) -> dict:
         redis = await get_redis()
         data_raw = await redis.get(f"{INVITE_TOKEN_PREFIX}{token}")
         if not data_raw:
@@ -91,10 +91,10 @@ class TeamMemberService:
         async with in_transaction() as conn:
             user = await User.create(
                 email=email,
-                name=name,
+                name=data.name,
                 password_hash=auth_service.hash_password(temp_password),
                 role=UserRole.CLERK,
-                phone_number=phone_number,
+                phone_number=data.phone_number,
                 using_db=conn,
             )
 

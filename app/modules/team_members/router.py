@@ -5,7 +5,7 @@ from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, rbac
 from app.modules.hospitals.models import Hospital
 from app.modules.team_members.service import team_member_service
-from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse, InviteAcceptResponse, SetPasswordResponse, TeamMemberResetPasswordResponse
+from app.modules.team_members.schemas import TeamMemberUpdate, TeamMemberResponse, TeamMemberListResponse, TeamMemberInviteAcceptRequest, InviteAcceptResponse, SetPasswordResponse, TeamMemberResetPasswordResponse
 from app.core.validators import verify_email_domain
 from app.modules.patients.models import WardType
 
@@ -30,13 +30,15 @@ async def accept_invite(
     name: str = Form(...),
     phone_number: str = Form(...),
 ):
-    result = await team_member_service.accept_invite(token, name, phone_number)
+    data = TeamMemberInviteAcceptRequest(name=name, phone_number=phone_number)
+    result = await team_member_service.accept_invite(token, data)
     access_token, _ = auth_service.create_access_token(str(result["member"].user_id), UserRole.CLERK)
     return InviteAcceptResponse(
         message="Invitation accepted successfully",
         email=result["member"].email,
         access_token=access_token,
     )
+
 
 
 @router.post("/set-password", response_model=SetPasswordResponse)
