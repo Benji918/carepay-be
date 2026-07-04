@@ -159,8 +159,7 @@ class AuthService:
 
         user = await User.filter(email=data.email) \
             .select_related('hospital') \
-            .prefetch_related(Prefetch('team_memberships', queryset=TeamMember.filter(status=TeamMemberStatus.ACCEPTED))) \
-            .first()
+            .prefetch_related(Prefetch('team_memberships', queryset=TeamMember.filter(email=data.email, status=TeamMemberStatus.ACCEPTED)))
         
         print(user)
 
