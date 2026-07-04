@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from uuid import UUID
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, RBAC
@@ -103,6 +103,7 @@ async def patient_transactions(
 
 @router.get(
     "/{patient_id}/transactions/export",
+    response_class=FileResponse,
     responses={200: {"content": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}}}},
 )
 async def export_admission_transactions(
@@ -175,6 +176,7 @@ async def walk_in_transactions(
 
 @walkin_router.get(
     "/{patient_id}/transactions/export",
+    response_class=FileResponse,
     responses={200: {"content": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}}}},
 )
 async def export_walk_in_transactions(
