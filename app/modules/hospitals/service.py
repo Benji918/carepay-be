@@ -55,6 +55,7 @@ class HospitalService:
                 name=data.hospital_name,
                 email=data.email,
                 phone=data.phone,
+                is_verified=True,
                 address=data.address or "",
                 hospital_type=data.hospital_type,
                 state=data.state,

@@ -9,7 +9,8 @@ from app.modules.auth.service import auth_service, rbac
 from app.modules.hospitals.models import Hospital, HospitalType, HospitalState, RecordManagement
 from app.modules.hospitals.service import HospitalService
 from app.modules.hospitals.schemas import HospitalRegister, HospitalUpdate, HospitalResponse, HospitalDetailResponse, NombaSetup, BalanceResponse, TransactionListResponse
-from app.modules.team_members.models import TeamMember
+from app.modules.team_members.models import TeamMember, TeamMemberStatus
+from tortoise.expressions import Q
 
 router = APIRouter(prefix="/hospitals", tags=["hospitals"])
 hospital_service = HospitalService()
@@ -54,10 +55,14 @@ async def nomba_setup(data: NombaSetup):
 
 
 @router.get("/me", response_model=HospitalDetailResponse)
-async def me(auth_service: AuthService = Depends(auth_service.get_current_user)):
-    hospital = await Hospital.get_or_none(user_id=auth_service.id)
+async def me(current_user: User = Depends(auth_service.get_current_user)):
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
     if not hospital:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     try:
         bank_details = await hospital_service.get_bank_details(hospital)
     except Exception:
@@ -69,18 +74,18 @@ async def me(auth_service: AuthService = Depends(auth_service.get_current_user))
 
 
 @router.patch("/me", response_model=HospitalResponse)
-async def update(data: HospitalUpdate, hospital: Hospital = Depends(rbac.require_hospital_access)):
+async def update(data: HospitalUpdate, hospital: Hospital = Depends(rbac.require_hospital_admin)):
     return await hospital_service.update(hospital, data)
 
 
 @router.get("/me/balance", response_model=BalanceResponse)
-async def balance(hospital: Hospital = Depends(rbac.require_hospital_access)):
+async def balance(hospital: Hospital = Depends(rbac.require_hospital_admin)):
     bal = await hospital_service.get_balance(hospital)
     return BalanceResponse(available_balance=bal)
 
 
 @router.get("/me/bank-details", response_model=BankAccountDetailsResponse)
-async def bank_details(hospital: Hospital = Depends(rbac.require_hospital_access)):
+async def bank_details(hospital: Hospital = Depends(rbac.require_hospital_admin)):
     return await hospital_service.get_bank_details(hospital)
 
 
@@ -88,17 +93,18 @@ async def bank_details(hospital: Hospital = Depends(rbac.require_hospital_access
 async def transactions(
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    current_user: User = Depends(rbac.require_hospital_access),
+    hospital: Hospital = Depends(rbac.require_hospital_admin),
 ):
-    hospital = await Hospital.get_or_none(user_id=current_user.id)
-    if not hospital:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User is not associated with any hospital")
     return await hospital_service.get_transactions(hospital, page, limit)
 
 
 @router.get("/me/doctors", response_model=list[DoctorResponse])
 async def doctors(current_user: User = Depends(auth_service.get_current_user)):
-    hospital = await Hospital.get_or_none(user_id=current_user.id)
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
     if not hospital:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await hospital_service.get_doctors(hospital)
