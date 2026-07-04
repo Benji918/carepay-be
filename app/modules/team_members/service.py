@@ -61,7 +61,10 @@ class TeamMemberService:
         )
 
         invite_url = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
-
+        print("INVITE URL: ", invite_url)
+        print("INVITER NAME: ", inviter_name)
+        print("HOSPITAL NAME: ", hospital.name)
+        print("EMAIL: ", email)
         send_invite_email_task.delay(inviter_name, hospital.name, email, invite_url)
 
         return member
@@ -72,10 +75,10 @@ class TeamMemberService:
         if not data_raw:
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="Invitation link has expired or is invalid")
 
-        data = json.loads(data_raw)
-        email = data["email"]
+        parsed = json.loads(data_raw)
+        email = parsed["email"]
 
-        member = await TeamMember.get_or_none(id=UUID(data["team_member_id"])).select_related("hospital")
+        member = await TeamMember.get_or_none(id=UUID(parsed["team_member_id"])).select_related("hospital")
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
         if member.status == TeamMemberStatus.ACCEPTED:
