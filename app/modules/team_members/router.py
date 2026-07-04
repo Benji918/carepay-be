@@ -41,6 +41,7 @@ async def accept_invite(
 
 
 
+
 @router.post("/set-password", response_model=SetPasswordResponse)
 async def set_password(
     new_password: str = Form(...),
