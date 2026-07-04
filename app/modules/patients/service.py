@@ -43,10 +43,8 @@ payment_service = PaymentService()
 class PatientService:
     """Business logic for managing admission patients."""
 
-    async def create(self, user: User, data: AdmissionPatientCreate) -> dict:
+    async def create(self, user: User, hospital: Hospital, data: AdmissionPatientCreate) -> dict:
         """Create an admission patient and provision a Nomba virtual account."""
-        hospital = await user.hospital
-
         existing = await AdmissionPatient.get_or_none(
             hospital=hospital,
             full_name=data.full_name,

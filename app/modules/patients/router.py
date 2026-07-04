@@ -1,3 +1,6 @@
+from fastapi import status
+from fastapi import HTTPException
+from app.modules.team_members.models import TeamMemberStatus
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse, FileResponse
 from uuid import UUID
@@ -19,6 +22,7 @@ from app.modules.patients.schemas import (
     WalkInPatientListResponse,
 )
 from app.core.excel import export_to_excel
+from tortoise.expressions import Q
 
 router = APIRouter(prefix="/patients", tags=["admission-patients"])
 walkin_router = APIRouter(prefix="/patients/walk-in", tags=["walk-in"])
@@ -34,7 +38,14 @@ async def create_patient(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Create an admission patient with a Nomba virtual account."""
-    return await patient_service.create(current_user, data)
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
+    return await patient_service.create(current_user, hospital, data)
 
 
 @router.get("", response_model=AdmissionPatientListResponse)
@@ -44,7 +55,13 @@ async def list_patients(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List admission patients for the current hospital."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await patient_service.list_patients(hospital, page, limit)
 
 
@@ -54,7 +71,13 @@ async def get_patient(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Get a single admission patient by ID."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await patient_service.get_patient(hospital, patient_id)
 
 
@@ -62,9 +85,16 @@ async def get_patient(
 async def update_patient(
     patient_id: UUID,
     data: AdmissionPatientUpdate,
-    hospital: Hospital = Depends(rbac.require_hospital_access),
+    current_user: User = Depends(auth_service.get_current_user),
 ):
     """Update an admission patient's mutable fields."""
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.update_patient(patient, data)
 
@@ -96,7 +126,13 @@ async def patient_transactions(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List transactions for an admission patient with summary and pagination."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.get_transactions(patient, page, limit)
 
@@ -111,7 +147,13 @@ async def export_admission_transactions(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Export an admission patient's transaction history as Excel."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     patient = await patient_service.get_patient(hospital, patient_id)
     rows = await patient_service.get_admission_export(patient)
     buf = export_to_excel(rows, title=f"{patient.full_name} - Transaction History")
@@ -128,7 +170,13 @@ async def create_walk_in(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Create a walk-in patient with a Nomba virtual account."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await walkin_service.create(current_user, hospital, data)
 
 @walkin_router.post("/{patient_id}/suspend-virtual-account", response_model=WalkInPatientResponse)
@@ -147,7 +195,13 @@ async def list_walk_ins(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List walk-in patients for the current hospital."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await walkin_service.list(hospital, page, limit)
 
 
@@ -157,7 +211,13 @@ async def get_walk_in(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Get a single walk-in patient by ID."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     return await walkin_service.get(hospital, patient_id)
 
 
@@ -169,7 +229,13 @@ async def walk_in_transactions(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """List transactions for a walk-in patient with summary and pagination."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     walk_in = await walkin_service.get(hospital, patient_id)
     return await walkin_service.get_transactions(walk_in, page, limit)
 
@@ -184,7 +250,13 @@ async def export_walk_in_transactions(
     current_user: User = Depends(auth_service.get_current_user),
 ):
     """Export a walk-in patient's transaction history as Excel."""
-    hospital = await current_user.hospital
+    hospital = await Hospital.filter(
+        Q(user_id=current_user.id) |
+        Q(team_members__user_id=current_user.id, team_members__status=TeamMemberStatus.ACCEPTED)
+    ).first()
+
+    if not hospital:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User is not associated with any hospital")
     walk_in = await walkin_service.get(hospital, patient_id)
     rows = await walkin_service.get_transactions_export(walk_in)
     buf = export_to_excel(rows, title=f"{walk_in.patient_name} - Transaction History")
