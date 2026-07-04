@@ -1,7 +1,11 @@
+from __future__ import annotations
+import json
+from decimal import Decimal
 import logging
 from uuid import UUID
 from fastapi import HTTPException, status
 from tortoise.transactions import in_transaction
+from tortoise.functions import Sum
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService
 from app.modules.hospitals.models import Hospital, Doctor
@@ -9,8 +13,28 @@ from app.modules.patients.models import AdmissionPatient, WalkInPatient
 from app.modules.patients.schemas import AdmissionPatientCreate, AdmissionPatientUpdate
 from app.modules.payments.service import PaymentService
 from app.modules.payments.models import Transaction
+from app.core.redis import get_redis
 
 logger = logging.getLogger(__name__)
+
+CACHE_TTL = 300  # 5 minutes
+
+
+def _serialize_txn(t):
+    return {
+        "id": t.id,
+        "amount": t.amount,
+        "currency": t.currency,
+        "status": t.status.value if hasattr(t.status, "value") else t.status,
+        "narration": t.narration,
+        "sender_bank_name": t.sender_bank_name,
+        "created_at": t.created_at.isoformat(),
+    }
+
+
+def _cache_key(prefix: str, patient_id: UUID, page: int, limit: int) -> str:
+    return f"txn_history:{prefix}:{patient_id}:{page}:{limit}"
+
 
 auth_service = AuthService()
 payment_service = PaymentService()
@@ -146,13 +170,57 @@ class PatientService:
         return patient
 
     async def get_transactions(self, patient: AdmissionPatient, page: int = 1, limit: int = 20) -> dict:
-        """List transactions for a patient with pagination."""
+        """List transactions for a patient with pagination and financial summary."""
+        redis = await get_redis()
+        key = _cache_key("admission", patient.id, page, limit)
+        cached = await redis.get(key)
+        if cached:
+            data = json.loads(cached)
+            data["patient"] = patient
+            return data
+
         offset = (page - 1) * limit
-        items = await Transaction.filter(patient=patient).order_by("-created_at").offset(offset).limit(limit).only(
-            "id", "amount", "currency", "status", "narration", "patient_name", "patient_phone", "patient_type", "created_at"
-        )
+        items = await Transaction.filter(patient=patient).order_by("-created_at").offset(offset).limit(limit)
         total = await Transaction.filter(patient=patient).count()
-        return {"items": items, "total": total, "page": page, "limit": limit}
+
+        total_paid = await Transaction.filter(patient=patient, status="success").annotate(total=Sum("amount")).values('total')
+        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid else Decimal("0.00")
+        pending_count = await Transaction.filter(patient=patient, status="pending").count()
+        payments_made = await Transaction.filter(patient=patient, status="success").count()
+        amount_owing = (patient.amount or 0) - total_paid
+
+        result = {
+            "patient": patient,
+            "summary": {
+                "total_paid": f"{total_paid:.2f}",
+                "balance_owing": f"{max(amount_owing, 0):.2f}",
+                "pending_transactions": pending_count,
+                "payments_made": payments_made,
+            },
+            "transactions": [_serialize_txn(t) for t in items],
+            "total": total,
+            "page": page,
+            "limit": limit,
+        }
+
+        cache_data = {k: v for k, v in result.items() if k != "patient"}
+        await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
+        return result
+
+    async def get_admission_export(self, patient: AdmissionPatient) -> list[dict]:
+        """Return all transactions for an admission patient as a flat list of dicts (for Excel export)."""
+        transactions = await Transaction.filter(patient=patient).order_by("-created_at")
+        return [
+            {
+                "date": t.created_at,
+                "amount": str(t.amount),
+                "currency": t.currency,
+                "sender_bank": t.sender_bank_name or "",
+                "narration": t.narration or "",
+                "status": t.status.value if hasattr(t.status, "value") else t.status,
+            }
+            for t in transactions
+        ]
 
 
 class WalkInPatientService:
@@ -212,6 +280,15 @@ class WalkInPatientService:
         if not walk_in:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Walk-in patient not found")
         return walk_in
+    
+    async def suspend_walkin(self, hospital: Hospital, walk_in: WalkInPatient):
+        """Suspend the walk-in patient's Nomba virtual account."""
+        try:
+            await payment_service.suspend_virtual_account(hospital, walk_in)
+        except Exception as e:
+            logger.error("Failed to suspend virtual account for walk-in %s: %s", walk_in.id, e)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to suspend virtual account on Nomba")
+        return walk_in
 
     async def delete(self, hospital: Hospital, walk_in_id: UUID):
         """Delete a walk-in patient record."""
@@ -219,6 +296,69 @@ class WalkInPatientService:
         if not walk_in:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Walk-in patient not found")
         await walk_in.delete()
+
+    async def get_transactions(self, walk_in: WalkInPatient, page: int = 1, limit: int = 20) -> dict:
+        """List transactions for a walk-in patient with pagination and financial summary.
+
+        Walk-in transactions are linked via ``nomba_account_ref`` rather than a FK.
+        """
+        redis = await get_redis()
+        key = _cache_key("walkin", walk_in.id, page, limit)
+        cached = await redis.get(key)
+        if cached:
+            data = json.loads(cached)
+            data["patient"] = walk_in
+            return data
+
+        offset = (page - 1) * limit
+        qs = Transaction.filter(
+            nomba_account_ref=walk_in.nomba_account_ref,
+            patient_type="walk_in",
+        )
+        items = await qs.order_by("-created_at").offset(offset).limit(limit)
+        total = await qs.count()
+
+        total_paid = await qs.filter(status="success").annotate(total=Sum("amount")).values("total")
+        total_paid = total_paid[0]["total"].quantize(Decimal("0.01")) if total_paid else Decimal("0.00")
+        pending_count = await qs.filter(status="pending").count()
+        payments_made = await qs.filter(status="success").count()
+        amount_owing = (walk_in.amount or 0) - total_paid
+
+        result = {
+            "patient": walk_in,
+            "summary": {
+                "total_paid": f"{total_paid:.2f}",
+                "balance_owing": f"{max(amount_owing, 0):.2f}",
+                "pending_transactions": pending_count,
+                "payments_made": payments_made,
+            },
+            "transactions": [_serialize_txn(t) for t in items],
+            "total": total,
+            "page": page,
+            "limit": limit,
+        }
+
+        cache_data = {k: v for k, v in result.items() if k != "patient"}
+        await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
+        return result
+
+    async def get_transactions_export(self, walk_in: WalkInPatient) -> list[dict]:
+        """Return all transactions for a walk-in patient as a flat list of dicts (for Excel export)."""
+        transactions = await Transaction.filter(
+            nomba_account_ref=walk_in.nomba_account_ref,
+            patient_type="walk_in",
+        ).order_by("-created_at")
+        return [
+            {
+                "date": t.created_at,
+                "amount": str(t.amount),
+                "currency": t.currency,
+                "sender_bank": t.sender_bank_name or "",
+                "narration": t.narration or "",
+                "status": t.status.value if hasattr(t.status, "value") else t.status,
+            }
+            for t in transactions
+        ]
 
 
 __all__ = ['PatientService', 'WalkInPatientService']

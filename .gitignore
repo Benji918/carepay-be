@@ -8,3 +8,4 @@ opencode-prompt.md
 .vscode/
 .cursor/
 celerybeat-schedule*
+=3.1.5

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from uuid import UUID
 from app.modules.auth.models import User
 from app.modules.auth.service import AuthService, RBAC
@@ -10,12 +11,14 @@ from app.modules.patients.schemas import (
     AdmissionPatientResponse,
     AdmissionPatientCreateResponse,
     AdmissionPatientListResponse,
-    TransactionHistoryResponse,
+    AdmissionPatientTransactionHistoryResponse,
+    WalkInPatientTransactionHistoryResponse,
     WalkInPatientCreate,
     WalkInPatientCreateResponse,
     WalkInPatientResponse,
     WalkInPatientListResponse,
 )
+from app.core.excel import export_to_excel
 
 router = APIRouter(prefix="/patients", tags=["admission-patients"])
 walkin_router = APIRouter(prefix="/patients/walk-in", tags=["walk-in"])
@@ -85,17 +88,37 @@ async def suspend_virtual_account(
     return await patient_service.suspend_patient(hospital, patient)
 
 
-@router.get("/{patient_id}/transactions", response_model=TransactionHistoryResponse)
+@router.get("/{patient_id}/transactions", response_model=AdmissionPatientTransactionHistoryResponse)
 async def patient_transactions(
     patient_id: UUID,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(auth_service.get_current_user),
 ):
-    """List transactions for an admission patient with pagination."""
+    """List transactions for an admission patient with summary and pagination."""
     hospital = await current_user.hospital
     patient = await patient_service.get_patient(hospital, patient_id)
     return await patient_service.get_transactions(patient, page, limit)
+
+
+@router.get(
+    "/{patient_id}/transactions/export",
+    responses={200: {"content": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}}}},
+)
+async def export_admission_transactions(
+    patient_id: UUID,
+    current_user: User = Depends(auth_service.get_current_user),
+):
+    """Export an admission patient's transaction history as Excel."""
+    hospital = await current_user.hospital
+    patient = await patient_service.get_patient(hospital, patient_id)
+    rows = await patient_service.get_admission_export(patient)
+    buf = export_to_excel(rows, title=f"{patient.full_name} - Transaction History")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{patient.full_name}_transactions.xlsx"'},
+    )
 
 
 @walkin_router.post("", response_model=WalkInPatientCreateResponse, status_code=201)
@@ -107,6 +130,14 @@ async def create_walk_in(
     hospital = await current_user.hospital
     return await walkin_service.create(current_user, hospital, data)
 
+@walkin_router.post("/{patient_id}/suspend-virtual-account", response_model=WalkInPatientResponse)
+async def suspend_virtual_account(
+    patient_id: UUID,
+    hospital: Hospital = Depends(rbac.require_hospital_admin),
+):
+    """Suspend the Nomba virtual account for an walk-in patient."""
+    patient = await walkin_service.get(hospital, patient_id)
+    return await walkin_service.suspend_walkin(hospital, patient)
 
 @walkin_router.get("", response_model=WalkInPatientListResponse)
 async def list_walk_ins(
@@ -127,6 +158,39 @@ async def get_walk_in(
     """Get a single walk-in patient by ID."""
     hospital = await current_user.hospital
     return await walkin_service.get(hospital, patient_id)
+
+
+@walkin_router.get("/{patient_id}/transactions", response_model=WalkInPatientTransactionHistoryResponse)
+async def walk_in_transactions(
+    patient_id: UUID,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(auth_service.get_current_user),
+):
+    """List transactions for a walk-in patient with summary and pagination."""
+    hospital = await current_user.hospital
+    walk_in = await walkin_service.get(hospital, patient_id)
+    return await walkin_service.get_transactions(walk_in, page, limit)
+
+
+@walkin_router.get(
+    "/{patient_id}/transactions/export",
+    responses={200: {"content": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}}}},
+)
+async def export_walk_in_transactions(
+    patient_id: UUID,
+    current_user: User = Depends(auth_service.get_current_user),
+):
+    """Export a walk-in patient's transaction history as Excel."""
+    hospital = await current_user.hospital
+    walk_in = await walkin_service.get(hospital, patient_id)
+    rows = await walkin_service.get_transactions_export(walk_in)
+    buf = export_to_excel(rows, title=f"{walk_in.patient_name} - Transaction History")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{walk_in.patient_name}_transactions.xlsx"'},
+    )
 
 
 @walkin_router.delete("/{patient_id}", status_code=204)

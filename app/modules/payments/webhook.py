@@ -202,7 +202,7 @@ async def _handle_walk_in_payment(
 
     return {
         "patient_type": "walk_in",
-        "patient_id": str(walk_in.id),
+        "patient_id": walk_in.id,
         "patient_name": walk_in.patient_name,
     }
 
@@ -258,6 +258,6 @@ async def _handle_admission_payment(
 
     return {
         "patient_type": "admission",
-        "patient_id": str(patient.id),
+        "patient_id": patient.id,
         "patient_name": patient.full_name,
     }

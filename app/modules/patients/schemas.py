@@ -1,3 +1,4 @@
+from __future__ import annotations
 from pydantic import field_validator, field_serializer
 from pydantic import BaseModel
 from uuid import UUID
@@ -114,24 +115,53 @@ class AdmissionPatientListResponse(BaseModel):
     limit: int
 
 
-class TransactionHistoryItem(BaseModel):
-    """Summary of a transaction for patient history views."""
+class TransactionDetailItem(BaseModel):
+    """A single transaction with full details for patient history views."""
 
     id: UUID
-    amount: str
+    amount: Decimal
     currency: str
     status: str
     narration: Optional[str]
+    sender_bank_name: Optional[str]
     created_at: datetime
 
     class Config:
         from_attributes = True
 
 
-class TransactionHistoryResponse(BaseModel):
-    """Paginated list of a patient's transactions."""
+class PatientTransactionSummary(BaseModel):
+    """Financial summary for a patient's transaction history."""
 
-    items: list[TransactionHistoryItem]
+    total_paid: Decimal
+    balance_owing: Decimal
+    pending_transactions: int
+    payments_made: int
+
+    @field_serializer("total_paid", "balance_owing")
+    def serialize_amount(self, v: Decimal | None) -> str | None:
+        if v is None:
+            return None
+        return f"{v:.2f}"
+
+
+class AdmissionPatientTransactionHistoryResponse(BaseModel):
+    """Full transaction history response for an admission patient."""
+
+    patient: AdmissionPatientResponse
+    summary: PatientTransactionSummary
+    transactions: list[TransactionDetailItem]
+    total: int
+    page: int
+    limit: int
+
+
+class WalkInPatientTransactionHistoryResponse(BaseModel):
+    """Full transaction history response for a walk-in patient."""
+
+    patient: WalkInPatientResponse
+    summary: PatientTransactionSummary
+    transactions: list[TransactionDetailItem]
     total: int
     page: int
     limit: int
@@ -206,6 +236,7 @@ __all__ = [
     'AdmissionPatientCreate', 'AdmissionPatientUpdate',
     'AdmissionPatientResponse', 'AdmissionPatientCreateResponse',
     'AdmissionPatientListResponse', 'VirtualAccountInfo',
-    'TransactionHistoryItem', 'TransactionHistoryResponse',
+    'TransactionDetailItem', 'PatientTransactionSummary',
+    'AdmissionPatientTransactionHistoryResponse', 'WalkInPatientTransactionHistoryResponse',
     'WalkInPatientCreate', 'WalkInPatientCreateResponse', 'WalkInPatientResponse', 'WalkInPatientListResponse',
 ]

@@ -42,8 +42,8 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(hospitals_router)
-app.include_router(patients_router)
 app.include_router(walkin_router)
+app.include_router(patients_router)
 app.include_router(payments_router)
 app.include_router(webhook_router)
 app.include_router(team_router)
