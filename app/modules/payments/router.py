@@ -1,3 +1,4 @@
+from app.modules.auth.models import User
 from fastapi.responses import FileResponse
 from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, Query, HTTPException, status
@@ -65,7 +66,7 @@ async def requery_transaction(
             response_class=FileResponse,
             responses={200: {"content": {"application/pdf": {}}}},
 )
-async def export_transaction_receipt(transaction_id: UUID):
+async def export_transaction_receipt(transaction_id: UUID, current_user: User = Depends(auth_service.get_current_user)):
     """
     Returns the payment receipt for a transaction as a downloadable PDF,
     styled like the CarePay receipt design.
