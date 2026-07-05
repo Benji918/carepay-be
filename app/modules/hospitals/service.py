@@ -41,14 +41,20 @@ class HospitalService:
         password_hash = AuthService.hash_password(data.password)
 
         async with in_transaction() as conn:
-            user = await User.create(
-                name=data.admin_name,
-                email=data.email,
-                password_hash=password_hash,
-                phone_number=data.phone,
-                role=UserRole.ADMIN,
-                using_db=conn,
-            )
+            try:
+                user = await User.create(
+                    name=data.admin_name,
+                    email=data.email,
+                    password_hash=password_hash,
+                    phone_number=data.phone,
+                    role=UserRole.ADMIN,
+                    using_db=conn,
+                )
+            except IntegrityError:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A user with this email or phone number already exists",
+                )
 
             hospital = await Hospital.create(
                 user=user,

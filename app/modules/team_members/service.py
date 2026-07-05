@@ -1,3 +1,4 @@
+from app.modules.team_members.schemas import TeamMemberResponse
 from app.modules.auth.models import UserRole
 from app.modules.team_members.models import TeamMemberStatus
 from app.modules.patients.models import WardType
@@ -96,7 +97,7 @@ class TeamMemberService:
             except IntegrityError:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="A user with this email already exists",
+                    detail="A user with this email or phone number already exists",
                 )
 
             member.user_id = user.id
@@ -159,9 +160,10 @@ class TeamMemberService:
 
     async def list_members(self, hospital: Hospital, page: int = 1, limit: int = 20) -> dict:
         offset = (page - 1) * limit
-        items = await TeamMember.filter(hospital=hospital).order_by("-created_at").offset(offset).limit(limit)
-        total = await TeamMember.filter(hospital=hospital).count()
-        return {"items": items, "total": total, "page": page, "limit": limit}
+        base = TeamMember.filter(hospital=hospital)
+        items = await base.select_related('user').order_by("-created_at").offset(offset).limit(limit)
+        total = await base.count()
+        return {"items": [TeamMemberResponse.model_validate(member, from_attributes=True) for member in items], "total": total, "page": page, "limit": limit}
 
     async def remove_member(self, hospital: Hospital, member_id: UUID):
         member = await TeamMember.get_or_none(id=member_id, hospital=hospital)

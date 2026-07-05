@@ -1,3 +1,4 @@
+from app.modules.auth.schemas import UserResponse
 import re
 from pydantic import BaseModel, field_validator
 from uuid import UUID
@@ -10,6 +11,7 @@ class TeamMemberResponse(BaseModel):
     id: UUID
     hospital_id: UUID
     user_id: Optional[UUID]
+    user: Optional[UserResponse] = None
     email: str
     role: str
     status: str

@@ -71,6 +71,7 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    role: UserRole
     requires_password_set: bool = False
     nomba_onboarded: bool = False
     team_invite_accepted: bool = False
@@ -116,7 +117,9 @@ class UserUpdate(BaseModel):
 
 class UserResponse(BaseModel):
     id: UUID
+    name: str | None = None
     email: str
+    phone_number: str | None = None
     role: str
     is_active: bool
     created_at: datetime

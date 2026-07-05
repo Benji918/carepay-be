@@ -22,6 +22,7 @@ async def login(data: UserLogin):
     return TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
+        role=user.role,
         requires_password_set=requires_password_set,
         nomba_onboarded=nomba_onboarded,
         team_invite_accepted=team_invite_accepted,
