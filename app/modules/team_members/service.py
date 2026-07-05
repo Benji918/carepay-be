@@ -144,7 +144,7 @@ class TeamMemberService:
         return {"member": member, "access_token": access_token, "refresh_token": refresh_token}
 
     async def update_member(self, hospital: Hospital, member_id: UUID, data: TeamMemberUpdate) -> TeamMember:
-        member = await TeamMember.get_or_none(id=member_id, hospital=hospital)
+        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related('user')
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
         if data.ward is not None:
@@ -155,6 +155,8 @@ class TeamMemberService:
             if data.role not in [role.value for role in TeamRole]:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role")
             member.role = data.role
+            member.user.role = data.role
+            await member.user.save(update_fields=["role"])
         await member.save(update_fields=["ward", "role", "updated_at"])
         return member
 

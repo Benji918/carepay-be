@@ -33,6 +33,7 @@ async def init_db():
                 "app.modules.team_members.models",
             ]
         },
+        timezone="Africa/Lagos",
     )
     await Tortoise.generate_schemas()
 
