@@ -137,8 +137,8 @@ class PaymentService:
         """Suspend a patient's virtual account on Nomba.""" 
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.put(
-                f"{NOMBA_BASE_URL}/v1/accounts/suspend/{patient.nomba_account_holder_id}",
+            response = await client.delete(
+                f"{NOMBA_BASE_URL}/v1/accounts/virtual/{patient.nomba_account_ref}",
                 headers={
                     "Authorization": f"Bearer {access_token}",
                     "accountId": hospital.nomba_account_id,
@@ -383,7 +383,7 @@ class PaymentService:
             "ward": ward,
             "payment_date": transaction.created_at.strftime("%-d %B %Y, %H:%M"),
             "nomba_reference": transaction.nomba_transaction_id,
-            "virtual_account": transaction.patient.nomba_bank_account_number if transaction.patient else transaction.walk_in_patient.nomba_bank_account_number if transaction.walk_in_patient else None,
+            "virtual_account": transaction.patient.nomba_bank_account_number if transaction.patient else transaction.walk_in_patient.nomba_bank_account_number,
             "attending_doctor": attending_doctor,
             "received_by": None,  # populate if/when you track a cashier/user on the txn
             "status_label": status_label,
