@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timezone, timedelta
-from app.core.celery import celery_app
+from app.core.celery import celery_app, get_worker_loop
 from app.modules.reconciliation.service import ReconciliationService
 from app.modules.hospitals.models import Hospital
 from app.modules.payments.nomba import NombaAuthService
@@ -20,9 +20,10 @@ logger = logging.getLogger(__name__)
     retry_jitter=True,
 )
 def run_daily_reconciliation(self):
-    import asyncio
     try:
-        asyncio.run(ReconciliationService().run_full_reconciliation())
+        get_worker_loop().run_until_complete(
+            ReconciliationService().run_full_reconciliation()
+        )
         logger.info("Daily reconciliation completed successfully")
     except Exception as e:
         logger.error("Reconciliation failed: %s", e)
@@ -38,8 +39,9 @@ def run_daily_reconciliation(self):
     retry_jitter=True,
 )
 def requery_pending_transactions(self):
-    import asyncio
-    asyncio.run(ReconciliationService().requery_stale_pending())
+    get_worker_loop().run_until_complete(
+        ReconciliationService().requery_stale_pending()
+    )
 
 
 @celery_app.task(
@@ -48,8 +50,9 @@ def requery_pending_transactions(self):
     max_retries=3,
 )
 def token_refresh_heartbeat(self):
-    import asyncio
-    asyncio.run(_refresh_all_hospital_tokens())
+    get_worker_loop().run_until_complete(
+        _refresh_all_hospital_tokens()
+    )
 
 
 async def _refresh_all_hospital_tokens():

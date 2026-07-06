@@ -1,5 +1,5 @@
 import logging
-from app.core.celery import celery_app
+from app.core.celery import celery_app, get_worker_loop
 from app.modules.patients.models import WalkInPatient
 from app.modules.payments.service import PaymentService
 
@@ -16,9 +16,10 @@ logger = logging.getLogger(__name__)
     retry_jitter=True,
 )
 def suspend_walkin_account_task(self, walk_in_id: str):
-    import asyncio
     try:
-        asyncio.run(_suspend_walkin_account(walk_in_id))
+        get_worker_loop().run_until_complete(
+            _suspend_walkin_account(walk_in_id)
+        )
         logger.info("Walk-in account %s suspended successfully", walk_in_id)
     except Exception as e:
         logger.error("Failed to suspend walk-in account %s: %s", walk_in_id, e)

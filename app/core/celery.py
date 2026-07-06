@@ -1,3 +1,4 @@
+import asyncio
 from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init, worker_process_shutdown
@@ -6,21 +7,32 @@ from app.core.config import Settings
 
 settings = Settings()
 
+_worker_loop: asyncio.AbstractEventLoop | None = None
+
+
+def get_worker_loop() -> asyncio.AbstractEventLoop:
+    global _worker_loop
+    if _worker_loop is None or _worker_loop.is_closed():
+        _worker_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(_worker_loop)
+    return _worker_loop
+
 
 @worker_process_init.connect
 def init_worker(**kwargs):
-    import asyncio
     from app.core.database import init_db as _init_db
 
-    asyncio.run(_init_db())
+    get_worker_loop().run_until_complete(_init_db())
 
 
 @worker_process_shutdown.connect
 def shutdown_worker(**kwargs):
-    import asyncio
     from app.core.database import close_db
 
-    asyncio.run(close_db())
+    loop = get_worker_loop()
+    if not loop.is_closed():
+        loop.run_until_complete(close_db())
+        loop.close()
 
 
 celery_app = Celery(
