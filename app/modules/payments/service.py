@@ -337,20 +337,28 @@ class PaymentService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Hospital associated with this transaction no longer exists",
             )
-        patient: AdmissionPatient | WalkInPatient | None = transaction.patient if isinstance(transaction.patient, AdmissionPatient) else transaction.walk_in_patient
+        patient: AdmissionPatient | WalkInPatient | None = None
+        is_admission = transaction.patient_type == "admission"
+        if is_admission:
+            if transaction.patient_id:
+                patient = await transaction.patient
+        else:
+            if transaction.walk_in_patient_id:
+                patient = await transaction.walk_in_patient
+
         naira, kobo = await self._amount_parts(transaction.amount)
         status_label, status_class = _STATUS_DISPLAY.get(
             transaction.status, (transaction.status.upper(), "pending")
         )
- 
+
         # Prefer live patient record fields, fall back to the snapshot stored on
         # the transaction itself (patient_name/his_number columns) for cases
-        # where the patient FK is null (e.g. walk-ins) or was later modified.
-        patient_name = (patient.full_name if patient else None) or transaction.patient_name or "—"
-        his_number = (patient.his_number if patient else None) or transaction.his_number
-        ward = patient.ward if patient else None
+        # where the patient FK is null or was later modified.
+        patient_name = patient.full_name if is_admission and patient else transaction.patient_name
+        his_number = patient.his_number if patient else transaction.his_number
+        ward = patient.ward if is_admission and patient else ""
         attending_doctor = None
-        if patient and patient.doctor_id:
+        if is_admission and patient and patient.doctor_id:
             doctor = await patient.doctor
             attending_doctor = getattr(doctor, "full_name", None) if doctor else None
     
@@ -383,7 +391,7 @@ class PaymentService:
             "ward": ward,
             "payment_date": transaction.created_at.strftime("%-d %B %Y, %H:%M"),
             "nomba_reference": transaction.nomba_transaction_id,
-            "virtual_account": transaction.patient.nomba_bank_account_number if transaction.patient else transaction.walk_in_patient.nomba_bank_account_number,
+            "virtual_account": patient.nomba_bank_account_number,
             "attending_doctor": attending_doctor,
             "received_by": None,  # populate if/when you track a cashier/user on the txn
             "status_label": status_label,
