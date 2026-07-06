@@ -169,13 +169,13 @@ class PatientService:
 
     async def get_transactions(self, patient: AdmissionPatient, page: int = 1, limit: int = 20) -> dict:
         """List transactions for a patient with pagination and financial summary."""
-        redis = await get_redis()
-        key = _cache_key("admission", patient.id, page, limit)
-        cached = await redis.get(key)
-        if cached:
-            data = json.loads(cached)
-            data["patient"] = patient
-            return data
+        # redis = await get_redis()
+        # key = _cache_key("admission", patient.id, page, limit)
+        # cached = await redis.get(key)
+        # if cached:
+        #     data = json.loads(cached)
+        #     data["patient"] = patient
+        #     return data
 
         offset = (page - 1) * limit
         items = await Transaction.filter(patient=patient).order_by("-created_at").offset(offset).limit(limit)
@@ -201,8 +201,8 @@ class PatientService:
             "limit": limit,
         }
 
-        cache_data = {k: v for k, v in result.items() if k != "patient"}
-        await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
+        # cache_data = {k: v for k, v in result.items() if k != "patient"}
+        # await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
         return result
 
     async def get_admission_export(self, patient: AdmissionPatient) -> list[dict]:
@@ -300,13 +300,13 @@ class WalkInPatientService:
 
         Walk-in transactions are linked via ``nomba_account_ref`` rather than a FK.
         """
-        redis = await get_redis()
-        key = _cache_key("walkin", walk_in.id, page, limit)
-        cached = await redis.get(key)
-        if cached:
-            data = json.loads(cached)
-            data["patient"] = walk_in
-            return data
+        # redis = await get_redis()
+        # key = _cache_key("walkin", walk_in.id, page, limit)
+        # cached = await redis.get(key)
+        # if cached:
+        #     data = json.loads(cached)
+        #     data["patient"] = walk_in
+        #     return data
 
         offset = (page - 1) * limit
         qs = Transaction.filter(
@@ -336,8 +336,8 @@ class WalkInPatientService:
             "limit": limit,
         }
 
-        cache_data = {k: v for k, v in result.items() if k != "patient"}
-        await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
+        # cache_data = {k: v for k, v in result.items() if k != "patient"}
+        # await redis.setex(key, CACHE_TTL, json.dumps(cache_data, default=str))
         return result
 
     async def get_transactions_export(self, walk_in: WalkInPatient) -> list[dict]:
