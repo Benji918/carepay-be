@@ -69,7 +69,7 @@ class DashboardService:
         today_start = datetime.combine(date.today(), datetime.min.time(), tzinfo=timezone.utc)
 
         total_successful = await Transaction.filter(
-            hospital=hospital, status=TransactionStatus.SUCCESS
+            hospital=hospital, status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED]
         ).count()
 
         total_admission = await AdmissionPatient.filter(hospital=hospital).count()
@@ -135,7 +135,10 @@ class DashboardService:
         if his_number:
             admission_filters["patient__his_number"] = his_number
 
-        admission_qs = Transaction.filter(**admission_filters).select_related("patient").order_by("-created_at")
+        admission_qs = Transaction.filter(
+            **admission_filters, 
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED]
+            ).select_related("patient").order_by("-created_at")
         admission_total = await admission_qs.count()
         admission_txns = await admission_qs.limit(fetch_limit)
 
@@ -235,7 +238,7 @@ class AdminDashboardService:
         # --- 1. Total Transaction Volume (successful txns in range) ---
         vol_rows = await Transaction.filter(
             hospital=hospital,
-            status=TransactionStatus.SUCCESS,
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
             **date_filters,
         ).annotate(total=Sum("amount")).values("total")
         total_volume = _fmt(vol_rows[0]["total"] if vol_rows else None)
@@ -255,14 +258,14 @@ class AdminDashboardService:
 
         today_rows = await Transaction.filter(
             hospital=hospital,
-            status=TransactionStatus.SUCCESS,
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
             created_at__gte=today_start,
         ).annotate(total=Sum("amount")).values("total")
         today_amount = _fmt(today_rows[0]["total"] if today_rows else None)
 
         today_count = await Transaction.filter(
             hospital=hospital,
-            status=TransactionStatus.SUCCESS,
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
             created_at__gte=today_start,
         ).count()
 
@@ -482,7 +485,7 @@ class AdminDashboardService:
             # We join via patient (FK on Transaction → AdmissionPatient)
             txn_rows = await Transaction.filter(
                 hospital=hospital,
-                status=TransactionStatus.SUCCESS,
+                status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
                 patient__user=user,
                 **({
                     "created_at__gte": date_filters_ap["created_at__gte"]
@@ -554,7 +557,7 @@ class AdminDashboardService:
 
         total_amount_rows = await Transaction.filter(
             hospital=hospital,
-            status=TransactionStatus.SUCCESS,
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
             patient__user=user,
         ).annotate(total=Sum("amount")).values("total")
         total_amount_collected = _fmt(total_amount_rows[0]["total"] if total_amount_rows else None)
@@ -618,7 +621,7 @@ class AdminDashboardService:
 
             ward_txn_rows = await Transaction.filter(
                 hospital=hospital,
-                status=TransactionStatus.SUCCESS,
+                status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
                 patient__user=user,
                 patient__ward=ward_type,
             ).annotate(total=Sum("amount")).values("total")

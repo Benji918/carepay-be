@@ -18,9 +18,7 @@ logger = logging.getLogger(__name__)
 def suspend_walkin_account_task(self, walk_in_id: str):
     import asyncio
     try:
-        asyncio.get_event_loop().run_until_complete(
-            _suspend_walkin_account(walk_in_id)
-        )
+        asyncio.run(_suspend_walkin_account(walk_in_id))
         logger.info("Walk-in account %s suspended successfully", walk_in_id)
     except Exception as e:
         logger.error("Failed to suspend walk-in account %s: %s", walk_in_id, e)
