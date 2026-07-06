@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.modules.payments.models import Transaction, TransactionStatus
 from app.modules.patients.models import AdmissionPatient, WalkInPatient
 from app.modules.payments.schemas import WebhookResponse
+from app.modules.payments.tasks import suspend_walkin_account_task
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,8 @@ async def _handle_walk_in_payment(
             walk_in.paid_at = datetime.now(timezone.utc)
             await walk_in.save(update_fields=["paid", "paid_at", "updated_at"], using_db=conn)
             logger.info("Walk-in patient %s marked as paid", walk_in.id)
+
+            suspend_walkin_account_task.delay(str(walk_in.id))      
 
     return {
         "patient_type": "walk_in",

@@ -6,5 +6,6 @@ from app.modules.reconciliation.tasks import (
 )
 from app.modules.team_members import tasks as team_tasks
 from app.modules.hospitals import tasks as hospital_tasks
+from app.modules.payments import tasks as payment_tasks
 
 app = celery_app

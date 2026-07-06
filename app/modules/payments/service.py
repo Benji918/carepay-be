@@ -134,7 +134,7 @@ class PaymentService:
 
     @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
     async def suspend_virtual_account(self, hospital: Hospital, patient: Union[AdmissionPatient, WalkInPatient]):
-        """Suspend a patient's virtual account on Nomba."""
+        """Suspend a patient's virtual account on Nomba.""" 
         access_token = await nomba_auth.get_access_token(hospital)
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.put(
