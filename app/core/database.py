@@ -4,7 +4,10 @@ from app.core.config import Settings
 settings = Settings()
 
 TORTOISE_ORM = {
-    "connections": {"default": settings.DATABASE_URL},
+    "connections": {"default": settings.DATABASE_URL,
+                    "minsize": 5,
+                    "maxsize": 10,
+                    },
     "apps": {
         "models": {
             "models": [
@@ -34,6 +37,8 @@ async def init_db():
             ]
         },
         timezone="Africa/Lagos",
+        # pool_min_size=5,
+        # pool_max_size=10,
     )
     await Tortoise.generate_schemas()
 

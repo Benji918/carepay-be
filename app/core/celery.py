@@ -1,9 +1,26 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_process_init, worker_process_shutdown
 from app.core.config import Settings
 
 
 settings = Settings()
+
+
+@worker_process_init.connect
+def init_worker(**kwargs):
+    import asyncio
+    from app.core.database import init_db as _init_db
+
+    asyncio.run(_init_db())
+
+
+@worker_process_shutdown.connect
+def shutdown_worker(**kwargs):
+    import asyncio
+    from app.core.database import close_db
+
+    asyncio.run(close_db())
 
 
 celery_app = Celery(
