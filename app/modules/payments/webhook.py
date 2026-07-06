@@ -178,6 +178,7 @@ async def _handle_walk_in_payment(
             nomba_transaction_id=transaction_id,
             defaults={
                 "hospital": walk_in.hospital,
+                "walk_in_patient": walk_in,
                 "patient_name": walk_in.patient_name,
                 "his_number": walk_in.his_number,
                 "patient_type": "walk_in",

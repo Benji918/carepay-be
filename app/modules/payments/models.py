@@ -27,6 +27,7 @@ class Transaction(models.Model):
     id = fields.UUIDField(pk=True)
     hospital = fields.ForeignKeyField("models.Hospital", related_name="transactions", on_delete=fields.RESTRICT)
     patient = fields.ForeignKeyField("models.AdmissionPatient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
+    walk_in_patient = fields.ForeignKeyField("models.WalkInPatient", related_name="transactions", on_delete=fields.RESTRICT, null=True)
 
     patient_name = fields.CharField(max_length=255, null=True)
     patient_phone = fields.CharField(max_length=20, null=True)

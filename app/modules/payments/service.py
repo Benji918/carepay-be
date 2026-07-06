@@ -337,7 +337,7 @@ class PaymentService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Hospital associated with this transaction no longer exists",
             )
-        patient: AdmissionPatient | WalkInPatient | None = transaction.patient
+        patient: AdmissionPatient | WalkInPatient | None = transaction.patient if isinstance(transaction.patient, AdmissionPatient) else transaction.walk_in_patient
         naira, kobo = await self._amount_parts(transaction.amount)
         status_label, status_class = _STATUS_DISPLAY.get(
             transaction.status, (transaction.status.upper(), "pending")
@@ -370,7 +370,7 @@ class PaymentService:
         verification_payload = base64.b64encode(
             json.dumps({"d": verification_data, "s": signature}, separators=(",", ":")).encode()
         ).decode()
-    
+        # print(transaction.patient.nomba_account_ref)
         return {
             "hospital_name": hospital.name,
             "hospital_address": getattr(hospital, "address", "") or "",
@@ -383,7 +383,7 @@ class PaymentService:
             "ward": ward,
             "payment_date": transaction.created_at.strftime("%-d %B %Y, %H:%M"),
             "nomba_reference": transaction.nomba_transaction_id,
-            "virtual_account": transaction.patient.nomba_bank_account_number,
+            "virtual_account": transaction.patient.nomba_bank_account_number if transaction.patient else transaction.walk_in_patient.nomba_bank_account_number if transaction.walk_in_patient else None,
             "attending_doctor": attending_doctor,
             "received_by": None,  # populate if/when you track a cashier/user on the txn
             "status_label": status_label,
@@ -392,7 +392,7 @@ class PaymentService:
             "qr_code_base64": await self._generate_qr_base64(verification_payload),
         }
     
-    
+    @async_retry_with_backoff(max_attempts=3, base_delay=1.0, exceptions=(httpx.HTTPError,))
     async def render_transaction_receipt_pdf(self, transaction: Transaction) -> bytes:
         """Public entrypoint: Transaction -> PDF bytes."""
         context = await self.build_receipt_context(transaction)
