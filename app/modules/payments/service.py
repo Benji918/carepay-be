@@ -63,7 +63,7 @@ class PaymentService:
             "accountRef": account_ref,
             "accountName": account_name,
             "currency": "NGN",
-            "expectedAmount": float(amount)
+            # "expectedAmount": float(amount)
         }
 
         async with httpx.AsyncClient(timeout=20.0) as client:
