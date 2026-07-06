@@ -160,6 +160,8 @@ class PatientService:
 
     async def suspend_patient(self, hospital: Hospital, patient: AdmissionPatient):
         """Suspend the patient's Nomba virtual account."""
+        if patient.nomba_account_status != "active":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Virtual account is already suspended")
         try:
             await payment_service.suspend_virtual_account(hospital, patient)
         except Exception as e:
@@ -281,6 +283,8 @@ class WalkInPatientService:
     
     async def suspend_walkin(self, hospital: Hospital, walk_in: WalkInPatient):
         """Suspend the walk-in patient's Nomba virtual account."""
+        if walk_in.nomba_account_status != "active":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Virtual account is already suspended")
         try:
             await payment_service.suspend_virtual_account(hospital, walk_in)
         except Exception as e:
