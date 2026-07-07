@@ -485,12 +485,15 @@ class AdminDashboardService:
             ap_qs = AdmissionPatient.filter(user=user, hospital=hospital, **date_filters_ap)
             admission_count = await ap_qs.count()
 
+            # Fetch admission IDs to avoid unreliable FK traversal in Transaction query
+            admission_ids = await ap_qs.values_list("id", flat=True)
+            admission_id_set = list(admission_ids)
+
             # Sum of successful transactions on those admissions
-            # We join via patient (FK on Transaction → AdmissionPatient)
             txn_rows = await Transaction.filter(
                 hospital=hospital,
                 status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
-                patient__user=user,
+                patient_id__in=admission_id_set,
                 **({
                     "created_at__gte": date_filters_ap["created_at__gte"]
                 } if "created_at__gte" in date_filters_ap else {}),
@@ -559,10 +562,15 @@ class AdminDashboardService:
         # --- Overview stats ---
         total_admissions = await AdmissionPatient.filter(user=user, hospital=hospital).count()
 
+        admission_ids = await AdmissionPatient.filter(
+            user=user, hospital=hospital
+        ).values_list("id", flat=True)
+        admission_id_set = list(admission_ids)
+
         total_amount_rows = await Transaction.filter(
             hospital=hospital,
             status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
-            patient__user=user,
+            patient_id__in=admission_id_set,
         ).annotate(total=Sum("amount")).values("total")
         total_amount_collected = _fmt(total_amount_rows[0]["total"] if total_amount_rows else None)
 
@@ -586,39 +594,59 @@ class AdminDashboardService:
         history_total = await history_qs.count()
         history_patients = await history_qs.offset(history_offset).limit(history_limit)
 
-        # Fetch latest transaction status per patient in one query
+        # Fetch all transactions for these patients (each transaction = one row)
         patient_ids = [p.id for p in history_patients]
-        txn_status_map: dict[UUID, str] = {}
+        txn_by_admission: dict[UUID, list[dict]] = {}
         if patient_ids:
-            # Get the most recent transaction per patient
-            latest_txns = await Transaction.filter(
+            all_txns = await Transaction.filter(
                 patient_id__in=patient_ids,
-            ).order_by("-created_at")
+            ).select_related("patient").order_by("-patient__created_at", "-created_at")
 
-            for txn in latest_txns:
+            for txn in all_txns:
                 pid = txn.patient_id
-                if pid not in txn_status_map:
-                    txn_status_map[pid] = txn.status.value if hasattr(txn.status, "value") else str(txn.status)
+                if pid not in txn_by_admission:
+                    txn_by_admission[pid] = []
+                txn_by_admission[pid].append({
+                    "date": txn.created_at,
+                    "amount": str(txn.amount),
+                    "status": txn.status.value if hasattr(txn.status, "value") else str(txn.status),
+                })
 
-        admission_history_items = [
-            {
-                "date": p.created_at,
-                "patient_name": p.full_name,
-                "patient_code": _patient_code(p.id),
-                "ward": p.ward.value if hasattr(p.ward, "value") else str(p.ward),
-                "amount": _fmt(p.amount),
-                "status": txn_status_map.get(p.id, "pending"),
-            }
-            for p in history_patients
-        ]
+        admission_history_items = []
+        for p in history_patients:
+            txns = txn_by_admission.get(p.id, [])
+            if txns:
+                for txn_data in txns:
+                    admission_history_items.append({
+                        "date": p.created_at,
+                        "patient_name": p.full_name,
+                        "patient_code": _patient_code(p.id),
+                        "ward": p.ward.value if hasattr(p.ward, "value") else str(p.ward),
+                        "amount": _fmt(p.amount),
+                        "paid_amount": txn_data["amount"],
+                        "payment_date": txn_data["date"],
+                        "status": txn_data["status"],
+                    })
+            else:
+                admission_history_items.append({
+                    "date": p.created_at,
+                    "patient_name": p.full_name,
+                    "patient_code": _patient_code(p.id),
+                    "ward": p.ward.value if hasattr(p.ward, "value") else str(p.ward),
+                    "amount": _fmt(p.amount),
+                    "paid_amount": "0.00",
+                    "payment_date": None,
+                    "status": "pending",
+                })
 
         # --- Ward summary ---
         ward_summary = []
         for ward_type in WARD_KEYS:
             wv = ward_type.value
-            ward_patients = await AdmissionPatient.filter(
+            ward_admission_ids = await AdmissionPatient.filter(
                 user=user, hospital=hospital, ward=ward_type
-            ).count()
+            ).values_list("id", flat=True)
+            ward_patients = len(ward_admission_ids)
 
             if ward_patients == 0:
                 continue
@@ -626,8 +654,7 @@ class AdminDashboardService:
             ward_txn_rows = await Transaction.filter(
                 hospital=hospital,
                 status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
-                patient__user=user,
-                patient__ward=ward_type,
+                patient_id__in=list(ward_admission_ids),
             ).annotate(total=Sum("amount")).values("total")
             ward_total = _fmt(ward_txn_rows[0]["total"] if ward_txn_rows else None)
 
@@ -662,7 +689,7 @@ class AdminDashboardService:
             },
             "admission_history": {
                 "items": admission_history_items,
-                "total": history_total,
+                "total": len(admission_history_items),
                 "page": history_page,
                 "limit": history_limit,
             },
