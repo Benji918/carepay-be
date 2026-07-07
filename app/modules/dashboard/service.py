@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import datetime, timezone, date, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from typing import Optional
 from uuid import UUID
@@ -66,7 +67,7 @@ class DashboardService:
         # if cached:
         #     return json.loads(cached)
 
-        today_start = datetime.combine(date.today(), datetime.min.time(), tzinfo=timezone.utc)
+        today_start = datetime.now(ZoneInfo("Africa/Lagos")).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
 
         total_successful = await Transaction.filter(
             hospital=hospital, status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED]
@@ -81,12 +82,13 @@ class DashboardService:
 
         paid_today_qs = Transaction.filter(
             hospital=hospital,
-            status=TransactionStatus.SUCCESS,
+            status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
             created_at__gte=today_start,
         )
+        print("this is paid_today_qs: ", paid_today_qs)
         rows = await paid_today_qs.annotate(total=Sum("amount")).values("total")
         amount_today = rows[0]["total"].quantize(Decimal("0.01")) if rows and rows[0]["total"] is not None else Decimal("0.00")
-
+        print("amount_today", amount_today)
         result = {
             "total_successful_payments": total_successful,
             "total_admission_patients": total_admission,
@@ -254,7 +256,7 @@ class AdminDashboardService:
         total_walk_in = await WalkInPatient.filter(hospital=hospital).count()
 
         # --- 4. Today's Transactions (always today, ignores date_from/to) ---
-        today_start = datetime.combine(date.today(), datetime.min.time(), tzinfo=timezone.utc)
+        today_start = datetime.now(ZoneInfo("Africa/Lagos")).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
 
         today_rows = await Transaction.filter(
             hospital=hospital,
@@ -550,7 +552,7 @@ class AdminDashboardService:
             )
 
         user: User = member.user
-        today_start = datetime.combine(date.today(), datetime.min.time(), tzinfo=timezone.utc)
+        today_start = datetime.now(ZoneInfo("Africa/Lagos")).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
 
         # --- Overview stats ---
         total_admissions = await AdmissionPatient.filter(user=user, hospital=hospital).count()
