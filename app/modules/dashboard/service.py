@@ -158,37 +158,39 @@ class DashboardService:
             if (p := txn.patient)
         ]
 
-        # --- walk-in patients ---
+        # --- walk-in transactions ---
         skip_walkins = ward is not None or his_number is not None
         if skip_walkins:
             walkin_total = 0
             walkin_items = []
         else:
             walkin_filters: dict = {"hospital": hospital}
-            if status == "success":
-                walkin_filters["paid"] = True
-            elif status == "pending":
-                walkin_filters["paid"] = False
+            if status:
+                walkin_filters["status"] = status
             if date_from:
-                walkin_filters["paid_at__gte"] = datetime.combine(date_from, datetime.min.time(), tzinfo=timezone.utc)
+                walkin_filters["created_at__gte"] = datetime.combine(date_from, datetime.min.time(), tzinfo=timezone.utc)
             if date_to:
-                walkin_filters["paid_at__lte"] = datetime.combine(date_to, datetime.max.time(), tzinfo=timezone.utc)
+                walkin_filters["created_at__lte"] = datetime.combine(date_to, datetime.max.time(), tzinfo=timezone.utc)
 
-            walkin_qs = WalkInPatient.filter(**walkin_filters).order_by("-paid_at", "-created_at")
+            walkin_qs = Transaction.filter(
+                **walkin_filters,
+                status__in=[TransactionStatus.SUCCESS, TransactionStatus.RECONCILED],
+                walk_in_patient_id__isnull=False,
+            ).select_related("walk_in_patient").order_by("-created_at")
             walkin_total = await walkin_qs.count()
-            walkins = await walkin_qs.limit(fetch_limit)
+            walkin_txns = await walkin_qs.limit(fetch_limit)
 
             walkin_items = [
                 {
-                    "patient_name": w.patient_name,
-                    "ward": w.patient_location,
-                    "amount": str(w.amount),
-                    "paid_at": w.paid_at or w.created_at,
-                    "transaction_status": "success" if w.paid else "pending",
+                    "patient_name": txn.walk_in_patient.patient_name if txn.walk_in_patient else txn.patient_name,
+                    "ward": txn.walk_in_patient.patient_location if txn.walk_in_patient else "",
+                    "amount": str(txn.amount),
+                    "paid_at": txn.created_at,
+                    "transaction_status": txn.status.value if hasattr(txn.status, "value") else txn.status,
                     "patient_type": "walk_in",
                     "his_number": None,
                 }
-                for w in walkins
+                for txn in walkin_txns
             ]
 
         all_items = admission_items + walkin_items
