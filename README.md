@@ -34,6 +34,13 @@ API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/d
 - **Argon2** — password hashing
 - **JWT** — stateless auth
 
+## Backend demo video
+<div style="width: 100%; height: 0; position: relative; padding-top: 56.25%; ">
+    <iframe src="https://app.visla.us/embed/1524167366227874456" frameborder="0" allow="fullscreen *"
+        style="border: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+    </iframe>
+</div>
+
 ## Prerequisites
 
 - Python 3.11+
