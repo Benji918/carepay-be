@@ -132,7 +132,7 @@ class TeamMemberService:
         user.password_hash = auth_service.hash_password(new_password)
         await user.save(update_fields=["password_hash", "updated_at"])
 
-        member = await TeamMember.get_or_none(user=user, status=TeamMemberStatus.ACCEPTED)
+        member = await TeamMember.filter(user=user, status=TeamMemberStatus.ACCEPTED).select_related("user").first()
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member record not found")
         member.password_set = True
@@ -144,7 +144,7 @@ class TeamMemberService:
         return {"member": member, "access_token": access_token, "refresh_token": refresh_token}
 
     async def update_member(self, hospital: Hospital, member_id: UUID, data: TeamMemberUpdate) -> TeamMember:
-        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related('user')
+        member = await TeamMember.filter(id=member_id, hospital=hospital).select_related('user').first()
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
         if data.ward is not None:
@@ -174,10 +174,10 @@ class TeamMemberService:
         await member.delete()
 
     async def get_member_by_user(self, user: User) -> TeamMember | None:
-        return await TeamMember.get_or_none(user=user, status=TeamMemberStatus.ACCEPTED).select_related("hospital")
+        return await TeamMember.filter(user=user, status=TeamMemberStatus.ACCEPTED).select_related("hospital").first()
 
     async def reset_member_password(self, hospital: Hospital, member_id: UUID) -> dict:
-        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")
+        member = await TeamMember.filter(id=member_id, hospital=hospital).select_related("user").first()
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
         if member.status != TeamMemberStatus.ACCEPTED or not member.user:
@@ -199,7 +199,7 @@ class TeamMemberService:
         return {"member": member}
     
     async def get_member(self, hospital: Hospital, member_id: UUID) -> TeamMember:
-        member = await TeamMember.get_or_none(id=member_id, hospital=hospital).select_related("user")
+        member = await TeamMember.filter(id=member_id, hospital=hospital).select_related("user").first()
         if not member:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
         return member
