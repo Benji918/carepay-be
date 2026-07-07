@@ -45,7 +45,9 @@ API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/d
 
 ## Backend Demo Video
 
-[![▶ Watch the Demo](https://placehold.co/800x450/1a1a2e/e94560?text=▶+Watch+Demo+Video&font=raleway)](https://app.visla.us/clip/1524167366227874456)
+<a href="https://app.visla.us/clip/1524167366227874456" target="_blank">
+  <img src="https://placehold.co/800x450/1a1a2e/e94560?text=▶+Watch+the+Demo+Video&font=raleway" alt="Watch the Demo">
+</a>
 
 ## Prerequisites
 
