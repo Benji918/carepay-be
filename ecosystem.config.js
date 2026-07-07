@@ -21,7 +21,7 @@ module.exports = {
         {
             name: "carepay-celery-worker",
             script: venvCelery,
-            args: "-A app.workers.celery_worker worker -l info --concurrency=2 --prefetch-multiplier=2",
+            args: "-A app.workers.celery_worker worker -l info --concurrency=2 --prefetch-multiplier=2 -Q celery,reconciliation,default",
             interpreter: venvPython,
             exec_mode: "fork",
             instances: 1,

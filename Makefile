@@ -33,13 +33,13 @@ run:
 	$(UVICORN) main:app --reload --host 127.0.0.1 --port 8000
 
 celery-worker:
-	uv run celery -A app.workers.celery_worker worker --loglevel=info
+	uv run celery -A app.workers.celery_worker worker --loglevel=info -Q celery,reconciliation,default
 
 celery-beat:
 	uv run celery -A app.workers.celery_worker beat --loglevel=info
 
 celery:
-	uv run celery -A app.workers.celery_worker worker --beat --loglevel=info
+	uv run celery -A app.workers.celery_worker worker --beat --loglevel=info -Q celery,reconciliation,default
 
 heads:
 	$(AERICH) heads
