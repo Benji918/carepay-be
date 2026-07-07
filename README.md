@@ -8,6 +8,18 @@ Backend API for CarePay — a hospital cash-management system that provides virt
 ## Architectural Diagram
 ![Architectural Diagram](./assets/images/carepay-be-architectural-diagram.png)
 
+## Live Backend
+
+Base URL: [https://carepay-be.duckdns.org](https://carepay-be.duckdns.org)  
+API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/docs)
+
+## Test Credentials
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | kodiugos@gmail.com | benji918@ |
+| Clerk | ugochukwub79@gmail.com | benji918@ |
+
 ## Tech Stack
 
 - **FastAPI** — async web framework
