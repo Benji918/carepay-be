@@ -20,13 +20,6 @@ API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/d
 | Admin | kodiugos@gmail.com | benji918@ |
 | Clerk | ugochukwub79@gmail.com | benji918@ |
 
-## Backend Demo Video
-    
-<div style="width: 100%; height: 0; position: relative; padding-top: 56.25%; ">
-    <iframe src="https://app.visla.us/embed/1524167366227874456" frameborder="0" allow="fullscreen *"
-        style="border: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
-    </iframe>
-</div>
 
 ## Tech Stack
 
