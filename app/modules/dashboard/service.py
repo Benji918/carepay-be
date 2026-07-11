@@ -76,9 +76,10 @@ class DashboardService:
         total_admission = await AdmissionPatient.filter(hospital=hospital).count()
         total_walk_in = await WalkInPatient.filter(hospital=hospital).count()
 
-        pending = await Transaction.filter(
-            hospital=hospital, status=TransactionStatus.PENDING
-        ).count()
+        pending = (
+            await AdmissionPatient.filter(hospital=hospital, paid=False).count()
+            + await WalkInPatient.filter(hospital=hospital, paid=False).count()
+        )
 
         paid_today_qs = Transaction.filter(
             hospital=hospital,
