@@ -8,6 +8,11 @@ Backend API for CarePay — a hospital cash-management system that provides virt
 ## Architectural Diagram
 ![Architectural Diagram](./assets/images/carepay-be-architectural-diagram.png)
 
+## Backend Demo Video
+
+[![▶ Watch the Demo Video](https://img.shields.io/badge/▶%20Watch%20the%20Demo%20Video-e94560?style=for-the-badge&logo=youtube&logoColor=white)](https://app.visla.us/clip/1524167366227874456)
+
+
 <!-- ## Live Backend
 
 Base URL: [https://carepay-be.duckdns.org](https://carepay-be.duckdns.org)  
@@ -43,9 +48,6 @@ API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/d
 - **Argon2** — password hashing
 - **JWT** — stateless auth
 
-## Backend Demo Video
-
-[![▶ Watch the Demo Video](https://img.shields.io/badge/▶%20Watch%20the%20Demo%20Video-e94560?style=for-the-badge&logo=youtube&logoColor=white)](https://app.visla.us/clip/1524167366227874456)
 
 ## Prerequisites
 
