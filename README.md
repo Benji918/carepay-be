@@ -13,21 +13,21 @@ Backend API for CarePay — a hospital cash-management system that provides virt
 Base URL: [https://carepay-be.duckdns.org](https://carepay-be.duckdns.org)  
 API Docs: [https://carepay-be.duckdns.org/docs](https://carepay-be.duckdns.org/docs) -->
 
-## Test Credentials
+<!-- ## Test Credentials
 
 | Role | Email | Password |
 |---|---|---|
 | Admin | kodiugos@gmail.com | benji918@ |
-| Clerk | ugochukwub79@gmail.com | benji918@ |
+| Clerk | ugochukwub79@gmail.com | benji918@ | -->
 
-## Nomba Credentials for onboarding hospitals
+<!-- ## Nomba Credentials for onboarding hospitals -->
 
-| Credential | Value |
+<!-- | Credential | Value |
 |---|---|
 | Account ID | `f666ef9b-888e-4799-85ce-acb505b28023` |
 | Subaccount ID | `56742266-6c39-4684-8615-688846a864bd` |
 | Client ID | `e5e85b13-f560-4643-814e-c87435dbbc15` |
-| Client Secret | `8/doS7Q3w77EANpk3vpgSrc05hhOiRWp3eBs01sXyZ1AmovtZUXlmrxie+xnEF2tR4q79t0IFufMD1d4JrkT8g==` |
+| Client Secret | `8/doS7Q3w77EANpk3vpgSrc05hhOiRWp3eBs01sXyZ1AmovtZUXlmrxie+xnEF2tR4q79t0IFufMD1d4JrkT8g==` | -->
 
 
 ## Tech Stack
